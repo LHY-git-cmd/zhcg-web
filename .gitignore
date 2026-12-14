@@ -1,0 +1,17 @@
+# Dependencies and caches
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local working files
+/tmp/
+/.docx_read_tmp/
+/output/
+/outputs/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+.coze_api_key

@@ -15,3 +15,8 @@ __pycache__/
 .env.*
 !.env.example
 .coze_api_key
+
+# Platform data and build output
+/data/
+/target/
+/dist/

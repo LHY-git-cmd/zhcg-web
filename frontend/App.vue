@@ -1,0 +1,404 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import ServiceForm from './ServiceForm.vue';
+import SpacePanel from './SpacePanel.vue';
+import { api, dateText, eventTypes, modes, resourceTypes, roles, statuses } from './platform';
+
+const account = ref(null);
+const accounts = ref([]);
+const page = ref('catalog');
+const services = ref([]);
+const workbench = ref([]);
+const spaces = ref([]);
+const facilities = ref([]);
+const activeService = ref(null);
+const activeSpace = ref(null);
+const editService = ref(null);
+const activeReview = ref(null);
+const reviewNote = ref('');
+const search = ref('');
+const modeFilter = ref('');
+const statusFilter = ref('');
+const facilityChoice = ref('');
+const spaceName = ref('');
+const accepted = ref(false);
+const pending = ref(false);
+const notice = ref(null);
+const accountMenu = ref(false);
+
+const nav = computed(() => {
+  if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', '审'], ['catalog', '服务商城', '商']];
+  if (account.value?.role === 'PROVIDER') {
+    return [['workbench', '服务管理', '管'], ['catalog', '服务商城', '商'], ['spaces', '协作空间', '空'], ['facilities', '本地设施', '设']];
+  }
+  return [['catalog', '服务商城', '商'], ['spaces', '我的空间', '空'], ['facilities', '本地设施', '设']];
+});
+const topPage = computed(() => ({ detail: 'catalog', edit: 'workbench', review: 'workbench', space: 'spaces' })[page.value] || page.value);
+const pageLabel = computed(() => nav.value.find(item => item[0] === topPage.value)?.[1] || '工作台');
+const displayedServices = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  return services.value.filter(service => (!modeFilter.value || service.template.mode === modeFilter.value)
+    && `${service.template.name} ${service.template.description} ${service.provider}`.toLowerCase().includes(query));
+});
+const displayedWorkbench = computed(() => workbench.value.filter(row => !statusFilter.value || row.service.status === statusFilter.value));
+const counts = computed(() => ({
+  DRAFT: workbench.value.filter(row => row.service.status === 'DRAFT').length,
+  PENDING: workbench.value.filter(row => row.service.status === 'PENDING').length,
+  PUBLISHED: workbench.value.filter(row => row.service.status === 'PUBLISHED').length,
+  REJECTED: workbench.value.filter(row => row.service.status === 'REJECTED').length,
+  PAUSED: workbench.value.filter(row => row.service.status === 'PAUSED').length,
+}));
+
+function message(text, type = 'success') {
+  notice.value = { text, type };
+}
+
+async function perform(callback) {
+  if (pending.value) return;
+  pending.value = true;
+  notice.value = null;
+  try {
+    await callback();
+  } catch (error) {
+    message(error.message || '操作失败，请稍后再试。', 'error');
+  } finally {
+    pending.value = false;
+  }
+}
+
+async function load(destination) {
+  if (destination === 'catalog') services.value = await api('/catalog');
+  if (destination === 'workbench') workbench.value = await api('/workbench');
+  if (destination === 'spaces') spaces.value = await api('/spaces');
+  if (destination === 'facilities') facilities.value = await api('/facilities');
+  page.value = destination;
+}
+
+function navigate(destination) {
+  accountMenu.value = false;
+  return perform(() => load(destination));
+}
+
+function selectAccount(id) {
+  return perform(async () => {
+    account.value = await api('/session', 'POST', { accountId: id });
+    accountMenu.value = false;
+    activeService.value = null;
+    activeSpace.value = null;
+    statusFilter.value = account.value.role === 'ADMIN' ? 'PENDING' : '';
+    search.value = '';
+    modeFilter.value = '';
+    await load(account.value.role === 'CUSTOMER' ? 'catalog' : 'workbench');
+  });
+}
+
+function showService(service) {
+  return perform(async () => {
+    activeService.value = await api(`/catalog/${service.id}`);
+    facilities.value = await api('/facilities');
+    facilityChoice.value = facilities.value[0]?.id || '';
+    spaceName.value = `${service.template.name}空间`;
+    accepted.value = false;
+    page.value = 'detail';
+  });
+}
+
+function openSpace(service) {
+  return perform(async () => {
+    const space = await api(`/catalog/${service.id}/spaces`, 'POST', {
+      name: spaceName.value, facilityId: facilityChoice.value, accepted: accepted.value,
+    });
+    await loadSpace(space.id);
+    message('空间已就绪。');
+  });
+}
+
+async function loadSpace(id) {
+  activeSpace.value = await api(`/spaces/${id}`);
+  page.value = 'space';
+}
+
+function refreshSpace() {
+  const id = activeSpace.value?.space.id;
+  if (!id) return;
+  api(`/spaces/${id}`).then(view => {
+    if (activeSpace.value?.space.id === id && page.value === 'space') activeSpace.value = view;
+  }).catch(error => message(error.message, 'error'));
+}
+
+function showEditor(service = null) {
+  return perform(async () => {
+    facilities.value = await api('/facilities');
+    editService.value = service;
+    page.value = 'edit';
+  });
+}
+
+function saveTemplate(template) {
+  return perform(async () => {
+    const id = editService.value?.id;
+    await api(id ? `/workbench/${id}` : '/workbench', id ? 'PUT' : 'POST', template);
+    statusFilter.value = '';
+    await load('workbench');
+    message('草稿已保存。');
+  });
+}
+
+function showReview(row) {
+  notice.value = null;
+  activeReview.value = row;
+  reviewNote.value = '';
+  page.value = 'review';
+}
+
+function setStatus(service, action) {
+  return perform(async () => {
+    await api(`/workbench/${service.id}/status`, 'POST', { action, note: reviewNote.value });
+    await load('workbench');
+    message(`${eventTypes[action]}成功。`);
+  });
+}
+
+onMounted(async () => {
+  await perform(async () => {
+    const session = await api('/session');
+    accounts.value = session.accounts;
+    account.value = session.current || await api('/session', 'POST', { accountId: 'customer-a' });
+    statusFilter.value = account.value.role === 'ADMIN' ? 'PENDING' : '';
+    await load(account.value.role === 'CUSTOMER' ? 'catalog' : 'workbench');
+  });
+});
+</script>
+
+<template>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div><strong>小服务平台</strong><small>构建与空间管理</small></div>
+      </div>
+      <nav aria-label="主导航">
+        <button v-for="[id, label, icon] in nav" :key="id" :class="{ current: topPage === id }" :disabled="pending"
+          :aria-current="topPage === id ? 'page' : undefined" @click="navigate(id)">
+          <span class="nav-icon" aria-hidden="true">{{ icon }}</span>{{ label }}
+        </button>
+      </nav>
+      <div class="local-info"><i></i><div><strong>本地运行</strong><small>独立账号与本地数据</small></div></div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <span class="breadcrumb">工作台 <span>/</span> <strong>{{ pageLabel }}</strong></span>
+        <div v-if="account" class="account-area">
+          <button class="account-trigger" :disabled="pending" :aria-expanded="accountMenu"
+            aria-label="切换本地账号" @click="accountMenu = !accountMenu">
+            <span class="avatar" aria-hidden="true">{{ account.name[0] }}</span>
+            <span class="account-text"><strong>{{ account.name }}</strong><small>{{ roles[account.role] }} · {{ account.orgName }}</small></span>
+            <span class="chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div v-if="accountMenu" class="account-menu">
+            <div>切换本地账号</div>
+            <button v-for="person in accounts" :key="person.id" :disabled="pending" :class="{ selected: account.id === person.id }"
+              @click="selectAccount(person.id)">
+              <span><strong>{{ person.name }}</strong><small>{{ roles[person.role] }} · {{ person.orgName }}</small></span>
+              <span v-if="account.id === person.id" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div v-if="notice" class="notice" :class="notice.type" role="status">
+          <span>{{ notice.text }}</span><button class="text-button" aria-label="关闭提示" @click="notice = null">×</button>
+        </div>
+        <div v-if="!account" class="empty">{{ pending ? '正在连接本地平台…' : '本地平台暂不可用。' }}</div>
+
+        <template v-else-if="page === 'catalog'">
+          <section class="hero">
+            <div class="hero-copy"><h1>服务商城</h1><p>选择已上架的服务，为你的机构建立独立工作空间。</p>
+              <button v-if="account.role === 'CUSTOMER'" class="button hero-button" @click="navigate('spaces')">打开我的空间 <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="orbit orbit-wide"></div><div class="orbit orbit-small"></div>
+              <div class="tile tile-a"><b></b><b></b><b></b></div><div class="tile tile-b"><b></b><b></b></div>
+              <div class="tile tile-c"><b></b><b></b><b></b></div>
+            </div>
+          </section>
+          <div class="catalog-heading row between">
+            <div><h2>可用服务</h2><p class="muted">共 {{ displayedServices.length }} 项</p></div>
+            <label class="search"><span aria-hidden="true">⌕</span><input v-model="search" aria-label="搜索服务" placeholder="搜索名称、简介或服务商" /></label>
+          </div>
+          <div class="segmented filters" aria-label="按空间模式筛选">
+            <button :class="{ active: !modeFilter }" @click="modeFilter = ''">全部模式</button>
+            <button v-for="(mode, id) in modes" :key="id" :class="{ active: modeFilter === id }" @click="modeFilter = id">{{ mode.label }}</button>
+          </div>
+          <div v-if="displayedServices.length" class="card-grid">
+            <article v-for="service in displayedServices" :key="service.id" class="service-card panel">
+              <div class="row between">
+                <span class="service-mark" :class="service.template.mode.toLowerCase()" aria-hidden="true">{{ service.template.category[0] }}</span>
+                <span class="pill" :class="service.template.mode.toLowerCase()">{{ modes[service.template.mode].label }}</span>
+              </div>
+              <div><p class="card-category">{{ service.template.category }}</p><h3>{{ service.template.name }}</h3></div>
+              <p class="card-description">{{ service.template.description }}</p>
+              <div class="card-footer row between"><span>{{ service.provider }}</span>
+                <button class="text-button" :disabled="pending" @click="showService(service)">查看服务 <span aria-hidden="true">→</span></button>
+              </div>
+            </article>
+          </div>
+          <div v-else class="empty panel">没有符合条件的已上架服务。</div>
+        </template>
+
+        <template v-else-if="page === 'detail' && activeService">
+          <button class="text-button back" @click="navigate('catalog')">← 返回服务商城</button>
+          <div class="page-heading"><div><h1>{{ activeService.template.name }}</h1>
+            <p>{{ activeService.provider }} · {{ activeService.template.category }}</p></div>
+            <span class="pill" :class="activeService.template.mode.toLowerCase()">{{ modes[activeService.template.mode].label }}</span>
+          </div>
+          <div class="detail-grid">
+            <section class="panel panel-pad stack">
+              <div><h2>服务简介</h2><p class="preserve">{{ activeService.template.description }}</p></div>
+              <div><h2>使用说明</h2><p class="preserve">{{ activeService.template.instructions }}</p></div>
+              <div><h2>空间资源</h2>
+                <div v-for="(resource, index) in activeService.template.resources" :key="index" class="entry between">
+                  <strong>{{ resource.name }}</strong><span class="pill neutral">{{ resourceTypes[resource.type] }}{{ resource.shared ? ' · 公共只读' : '' }}</span>
+                </div>
+              </div>
+              <div><h2>服务协议</h2><p class="preserve">{{ activeService.template.protocol }}</p></div>
+            </section>
+            <section class="panel panel-pad order-card">
+              <h2>开通服务空间</h2><p class="muted">{{ modes[activeService.template.mode].detail }}</p>
+              <form v-if="account.role === 'CUSTOMER'" @submit.prevent="openSpace(activeService)">
+                <label>空间名称<input v-model.trim="spaceName" maxlength="70" required /></label>
+                <label v-if="activeService.template.mode !== 'SHARED'">客户设施区
+                  <select v-model="facilityChoice" required>
+                    <option disabled value="">请选择本机构设施</option>
+                    <option v-for="item in facilities" :key="item.id" :value="item.id">{{ item.name }}</option>
+                  </select>
+                </label>
+                <label class="check"><input v-model="accepted" type="checkbox" required />我已阅读并同意本地服务协议</label>
+                <button class="button primary full" type="submit" :disabled="pending">开通或进入空间</button>
+              </form>
+              <p v-else class="muted">切换到客户账号即可开通。</p>
+            </section>
+          </div>
+        </template>
+
+        <template v-else-if="page === 'workbench'">
+          <div class="page-heading">
+            <div><h1>{{ pageLabel }}</h1><p>{{ account.role === 'ADMIN' ? '核对服务配置，处理上架申请。' : '构建服务模板，提交审核并管理上架状态。' }}</p></div>
+            <button v-if="account.role === 'PROVIDER'" class="button primary" :disabled="pending" @click="showEditor()">＋ 新建服务</button>
+          </div>
+          <div class="stat-grid">
+            <button v-for="status in ['PENDING', 'PUBLISHED', 'DRAFT', 'REJECTED', 'PAUSED']" :key="status" class="panel stat"
+              :class="{ selected: statusFilter === status }" @click="statusFilter = statusFilter === status ? '' : status">
+              <span>{{ statuses[status] }}</span><strong>{{ counts[status] }}</strong>
+            </button>
+          </div>
+          <section class="panel table-panel">
+            <div class="table-heading row between"><h2>服务列表</h2>
+              <select v-model="statusFilter" aria-label="服务状态">
+                <option value="">全部状态</option>
+                <option v-for="(label, value) in statuses" :key="value" :value="value">{{ label }}</option>
+              </select>
+            </div>
+            <div v-if="displayedWorkbench.length" class="table-scroll">
+              <table><thead><tr><th scope="col">服务</th><th scope="col">模式</th><th scope="col">状态</th><th scope="col">已开通空间</th><th scope="col">操作</th></tr></thead>
+                <tbody><tr v-for="row in displayedWorkbench" :key="row.service.id">
+                  <td><strong>{{ row.service.template.name }}</strong><small>{{ row.service.provider }}</small></td>
+                  <td>{{ modes[row.service.template.mode].label }}</td>
+                  <td><span class="pill" :class="row.service.status.toLowerCase()">{{ statuses[row.service.status] }}</span></td>
+                  <td>{{ row.spaceCount }}</td>
+                  <td><div class="row work-actions">
+                    <button class="text-button" @click="showReview(row)">{{ account.role === 'ADMIN' && row.service.status === 'PENDING' ? '审核' : '详情' }}</button>
+                    <template v-if="account.role === 'PROVIDER'">
+                      <button v-if="['DRAFT', 'REJECTED', 'PAUSED'].includes(row.service.status)" class="text-button" :disabled="pending" @click="showEditor(row.service)">编辑</button>
+                      <button v-if="['DRAFT', 'REJECTED'].includes(row.service.status)" class="text-button" :disabled="pending" @click="setStatus(row.service, 'SUBMIT')">提交审核</button>
+                      <button v-if="row.service.status === 'PENDING'" class="text-button" :disabled="pending" @click="setStatus(row.service, 'WITHDRAW')">撤回</button>
+                      <button v-if="row.service.status === 'PUBLISHED'" class="text-button danger" :disabled="pending" @click="setStatus(row.service, 'PAUSE')">停用</button>
+                      <button v-if="row.service.status === 'PAUSED'" class="text-button" :disabled="pending" @click="setStatus(row.service, 'RESUME')">恢复上架</button>
+                    </template>
+                  </div></td>
+                </tr></tbody>
+              </table>
+            </div>
+            <div v-else class="empty">当前状态下没有服务。</div>
+          </section>
+        </template>
+
+        <template v-else-if="page === 'edit'">
+          <button class="text-button back" @click="navigate('workbench')">← 返回服务管理</button>
+          <div class="page-heading"><div><h1>{{ editService ? '编辑服务' : '新建服务' }}</h1><p>保存草稿后，在服务列表提交审核。</p></div></div>
+          <ServiceForm :key="editService?.id || 'new'" :service="editService" :facilities="facilities" :pending="pending"
+            @save="saveTemplate" @cancel="navigate('workbench')" />
+        </template>
+
+        <template v-else-if="page === 'review' && activeReview">
+          <button class="text-button back" @click="navigate('workbench')">← 返回{{ pageLabel }}</button>
+          <div class="page-heading">
+            <div><h1>{{ activeReview.service.template.name }}</h1><p>{{ activeReview.service.provider }} · {{ modes[activeReview.service.template.mode].label }}</p></div>
+            <span class="pill" :class="activeReview.service.status.toLowerCase()">{{ statuses[activeReview.service.status] }}</span>
+          </div>
+          <div class="detail-grid">
+            <section class="panel panel-pad stack">
+              <div><h2>简介</h2><p class="preserve">{{ activeReview.service.template.description }}</p></div>
+              <div><h2>协议</h2><p class="preserve">{{ activeReview.service.template.protocol }}</p></div>
+              <div><h2>使用说明</h2><p class="preserve">{{ activeReview.service.template.instructions }}</p></div>
+              <div><h2>资源配置</h2>
+                <div v-for="(resource, index) in activeReview.service.template.resources" :key="index" class="entry between">
+                  <strong>{{ resource.name }}</strong><span class="pill neutral">{{ resourceTypes[resource.type] }}{{ resource.shared ? ' · 公共只读' : '' }}</span>
+                </div>
+              </div>
+              <div><h2>权限</h2>
+                <p>{{ modes[activeReview.service.template.mode].detail }}</p>
+                <p>编辑成员{{ activeReview.service.template.editorMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
+                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">服务商协作者{{ activeReview.service.template.providerMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
+              </div>
+            </section>
+            <div class="stack">
+              <section v-if="account.role === 'ADMIN' && activeReview.service.status === 'PENDING'" class="panel panel-pad">
+                <h2>审核上架</h2>
+                <label>审核意见<textarea v-model.trim="reviewNote" rows="3" placeholder="驳回时请填写具体原因" maxlength="500" /></label>
+                <div class="row"><button class="button primary" :disabled="pending" @click="setStatus(activeReview.service, 'APPROVE')">通过并上架</button>
+                  <button class="button danger" :disabled="pending || !reviewNote" @click="setStatus(activeReview.service, 'REJECT')">驳回</button></div>
+              </section>
+              <section class="panel panel-pad">
+                <h2>操作记录</h2>
+                <div v-for="event in activeReview.events" :key="event.id" class="entry">
+                  <div><strong>{{ eventTypes[event.action] }}</strong><p v-if="event.note">{{ event.note }}</p>
+                    <small>{{ event.actor }} · {{ dateText(event.at) }}</small></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </template>
+
+        <template v-else-if="page === 'spaces'">
+          <div class="page-heading"><div><h1>{{ pageLabel }}</h1><p>{{ account.role === 'PROVIDER' ? '查看允许服务商协作的半私有空间。' : '访问你已开通或获准加入的服务空间。' }}</p></div></div>
+          <div v-if="spaces.length" class="card-grid">
+            <article v-for="space in spaces" :key="space.id" class="panel service-card">
+              <div class="row between"><span class="service-mark" :class="space.mode.toLowerCase()" aria-hidden="true">空</span>
+                <span class="pill" :class="space.mode.toLowerCase()">{{ modes[space.mode].label }}</span></div>
+              <div><p class="card-category">{{ space.serviceName }}</p><h3>{{ space.name }}</h3></div>
+              <p class="card-description">{{ space.orgName }} · {{ dateText(space.createdAt) }}</p>
+              <div class="card-footer row end"><button class="text-button" :disabled="pending" @click="perform(() => loadSpace(space.id))">进入空间 →</button></div>
+            </article>
+          </div>
+          <div v-else class="panel empty"><h2>暂无可访问的空间</h2><p v-if="account.role === 'CUSTOMER'">先到服务商城开通一个服务。</p>
+            <button v-if="account.role === 'CUSTOMER'" class="button primary" @click="navigate('catalog')">浏览服务</button>
+          </div>
+        </template>
+
+        <template v-else-if="page === 'space' && activeSpace">
+          <button class="text-button back" @click="navigate('spaces')">← 返回{{ pageLabel }}</button>
+          <SpacePanel :view="activeSpace" @refresh="refreshSpace" @notice="message" />
+        </template>
+
+        <template v-else-if="page === 'facilities'">
+          <div class="page-heading"><div><h1>本地设施</h1><p>{{ account.orgName }}可用的设施区、运行节点与逻辑存储。</p></div></div>
+          <section v-for="facility in facilities" :key="facility.id" class="panel panel-pad facility-card">
+            <h2>{{ facility.name }}</h2><dl class="facts"><dt>运行节点</dt><dd>{{ facility.runtime }}</dd><dt>存储</dt><dd>{{ facility.storage }}</dd></dl>
+          </section>
+        </template>
+      </main>
+    </div>
+  </div>
+</template>

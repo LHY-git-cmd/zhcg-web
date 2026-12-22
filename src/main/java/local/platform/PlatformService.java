@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -59,13 +58,7 @@ class PlatformService {
     }
 
     List<Service> catalog(String search, Mode mode) {
-        String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
-        return store.read(db -> db.all(SERVICE, Service.class).stream()
-                .filter(service -> service.status() == Status.PUBLISHED)
-                .filter(service -> mode == null || service.template().mode() == mode)
-                .filter(service -> (service.template().name() + service.template().description()
-                        + service.provider()).toLowerCase(Locale.ROOT).contains(query))
-                .toList());
+        return store.read(db -> CatalogQuery.published(db.all(SERVICE, Service.class), search, mode));
     }
 
     Service catalogDetail(String id) {

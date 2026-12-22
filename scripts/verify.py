@@ -18,6 +18,9 @@ class Client:
 
     def call(self, path, method="GET", body=None, expected=200):
         payload = None if body is None else json.dumps(body).encode()
+        return self.call_raw(path, method, payload, expected)
+
+    def call_raw(self, path, method, payload, expected):
         request = Request(self.origin + "/api" + path, payload, method=method, headers={
             "X-Local-Platform": "1",
             "Content-Type": "application/json",
@@ -74,6 +77,10 @@ def verify(origin):
     staff = Client(origin, "customer-staff")
     anonymous.call("/spaces", expected=401)
     north.call("/workbench", expected=403)
+    invalid_mode = anonymous.call("/catalog?mode=UNKNOWN", expected=400)
+    assert "mode" in invalid_mode["message"]
+    assert anonymous.call_raw("/session", "POST", b"{", 400)["message"]
+    print("PASS: invalid enum and malformed JSON use the API error envelope")
 
     suffix = uuid.uuid4().hex[:7]
     created = {}
@@ -94,6 +101,11 @@ def verify(origin):
             status(vendor, service, "SUBMIT")
         assert status(admin, service, "APPROVE")["status"] == "PUBLISHED"
         assert listed(north, name)[0]["id"] == service
+        filtered = north.call("/catalog?" + urlencode({"search": name.lower(), "mode": mode}))
+        assert [item["id"] for item in filtered] == [service]
+        assert not north.call("/catalog?" + urlencode({
+            "search": name, "mode": "PRIVATE" if mode == "SHARED" else "SHARED",
+        }))
         open_space(north, service, accepted=False, expected=400)
         if mode != "SHARED":
             open_space(north, service, facility="south-main", expected=400)
@@ -135,10 +147,15 @@ def verify(origin):
     resource(staff, space, items["项目文档"], "EDIT", "只读成员修改", expected=403)
     north.call(member_path, "PUT", {"editor": True}, 204)
     assert staff.call(f"/spaces/{space}")["canWrite"] is True
+    for invalid in ({}, {"editor": None}, {"editor": []}):
+        assert north.call(member_path, "PUT", invalid, 400)["message"]
+        assert staff.call(f"/spaces/{space}")["canWrite"] is True
     resource(staff, space, items["进度消息"], "ADD", "编辑成员可以协作")
+    north.call(member_path, "PUT", {"editor": False}, 204)
+    assert staff.call(f"/spaces/{space}")["canWrite"] is False
     north.call(member_path, "DELETE", expected=204)
     staff.call(f"/spaces/{space}", expected=403)
-    print("PASS: member invitation, role changes and revocation")
+    print("PASS: member invitation, explicit role changes, invalid updates and revocation")
     print(f"PERSISTENCE_SPACE={space}")
 
 

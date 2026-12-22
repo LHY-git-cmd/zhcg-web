@@ -4,7 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -27,7 +29,7 @@ class PlatformApi {
     record Login(String accountId) {}
     record StatusChange(String action, String note) {}
     record SpaceRequest(String name, String facilityId, boolean accepted) {}
-    record MemberRequest(boolean editor) {}
+    record MemberRequest(Boolean editor) {}
     record ResourceChange(String operation, String value, String entryId) {}
 
     @GetMapping("/session")
@@ -102,7 +104,11 @@ class PlatformApi {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void member(@PathVariable String id, @PathVariable String accountId, @RequestBody MemberRequest member,
                 HttpServletRequest request) {
-        platform.member(actor(request), id, accountId, member.editor());
+        Account account = actor(request);
+        if (member.editor() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请明确指定成员的编辑权限");
+        }
+        platform.member(account, id, accountId, member.editor());
     }
 
     @DeleteMapping("/spaces/{id}/members/{accountId}")
@@ -120,6 +126,16 @@ class PlatformApi {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, String>> problem(ResponseStatusException error) {
         return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<Map<String, String>> invalidBody() {
+        return ResponseEntity.badRequest().body(Map.of("message", "请求正文缺失或格式不正确"));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<Map<String, String>> invalidParameter(MethodArgumentTypeMismatchException error) {
+        return ResponseEntity.badRequest().body(Map.of("message", "参数格式不正确：" + error.getName()));
     }
 
     private Account actor(HttpServletRequest request) {

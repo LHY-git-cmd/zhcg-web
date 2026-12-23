@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { api, dateText, memberRoles, modes, resourceTypes } from './platform';
+import Attachments from './Attachments.vue';
+import SharePanel from './SharePanel.vue';
+import { api, eventTypes, dateText, memberRoles, modes, resourceTypes } from './platform';
 
 const props = defineProps({ view: Object });
 const emit = defineEmits(['refresh', 'notice']);
@@ -67,6 +69,7 @@ function changeMember(accountId, role) {
     <button :class="{ active: tab === 'resources' }" @click="tab = 'resources'">帮区资源</button>
     <button :class="{ active: tab === 'members' }" @click="tab = 'members'">成员与角色</button>
     <button :class="{ active: tab === 'facility' }" @click="tab = 'facility'">设施与说明</button>
+    <button :class="{ active: tab === 'share' }" @click="tab = 'share'">分享与记录</button>
   </div>
   <div v-if="tab === 'resources'" class="workspace-grid">
     <aside class="panel resource-list" aria-label="空间资源">
@@ -135,14 +138,26 @@ function changeMember(accountId, role) {
       <button class="button primary" type="submit" :disabled="busy">添加成员</button>
     </form>
   </section>
-  <section v-else class="panel panel-pad">
+  <section v-else-if="tab === 'share'" class="panel panel-pad stack">
+    <SharePanel type="spaces" :id="view.space.id" :title="view.space.name" />
+    <div v-if="view.canManage">
+      <h2>访问记录 · {{ view.visits.length }} 次</h2>
+      <p v-for="visit in view.visits" :key="visit.id">{{ visit.actor }} · {{ dateText(visit.at) }}</p>
+      <h2>空间操作记录</h2>
+      <p v-for="item in view.changes" :key="item.id">{{ dateText(item.at) }} · {{ item.actor }} · {{ eventTypes[item.action] }} · {{ item.target }} {{ item.before }} → {{ item.after }}</p>
+    </div>
+  </section>
+  <section v-else class="panel panel-pad stack">
     <h2>设施区</h2>
     <dl class="facts">
+      <dt>帮区</dt><dd>{{ view.space.band.id }} · {{ view.space.band.org }}</dd>
+      <dt>模板版本</dt><dd>V{{ view.space.version }}</dd>
       <dt>设施</dt><dd>{{ view.space.facility.name }}</dd>
       <dt>运行节点</dt><dd>{{ view.space.facility.runtime }}</dd>
       <dt>存储</dt><dd>{{ view.space.facility.storage }}</dd>
       <dt>空间模式</dt><dd>{{ modes[view.space.mode].detail }}</dd>
     </dl>
+    <Attachments :files="view.space.template.files" :path="`spaces/${view.space.id}`" />
     <h2>服务使用说明</h2><p class="preserve">{{ view.space.template.instructions }}</p>
     <h2>服务协议</h2><p class="preserve">{{ view.space.template.protocol }}</p>
   </section>

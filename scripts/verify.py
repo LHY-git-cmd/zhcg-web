@@ -31,7 +31,11 @@ class Client:
         except HTTPError as error:
             status, content = error.code, error.read()
         assert status == expected, (method, path, expected, status, content.decode())
-        return json.loads(content) if content else None
+        if not content:
+            return None
+        result = json.loads(content)
+        assert result["code"] == (0 if status < 400 else status), result
+        return result["data"] if status < 400 else result
 
 
 def template(name, mode):

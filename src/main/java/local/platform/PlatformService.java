@@ -15,24 +15,17 @@ import static local.platform.PlatformStore.Table.*;
 
 @org.springframework.stereotype.Service
 class PlatformService {
-    static final List<Account> ACCOUNTS = List.of(
-            new Account("customer-a", "林晓", Role.CUSTOMER, "north", "北辰客户机构"),
-            new Account("customer-b", "周宁", Role.CUSTOMER, "south", "向南客户机构"),
-            new Account("customer-staff", "陈禾", Role.CUSTOMER, "north", "北辰客户机构"),
-            new Account("provider", "许诺", Role.PROVIDER, "vendor", "同舟服务团队"),
-            new Account("admin", "平台管理员", Role.ADMIN, "platform", "本地运营平台")
-    );
-    private static final List<Facility> FACILITIES = List.of(
-            new Facility("vendor-main", "vendor", "服务商共享设施区", "共享应用运行节点", "本地逻辑存储"),
-            new Facility("north-main", "north", "北辰私有设施区", "北辰应用运行节点", "北辰本地逻辑存储"),
-            new Facility("south-main", "south", "向南私有设施区", "向南应用运行节点", "向南本地逻辑存储")
-    );
     private final PlatformStore store;
+    private final PlatformDirectory directory;
 
-    PlatformService(PlatformStore store) {
+    PlatformService(PlatformStore store) { this(store, new LocalDirectory()); }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    PlatformService(PlatformStore store, PlatformDirectory directory) {
         this.store = store;
+        this.directory = directory;
         store.write(db -> {
-            if (db.all(SERVICE, Service.class).isEmpty()) {
+            if (directory instanceof LocalDirectory && db.all(SERVICE, Service.class).isEmpty()) {
                 seed(db, "repair", "设备报修协作", "日常运维", Mode.SHARED, Status.PUBLISHED,
                         "为设备故障跟进提供统一的说明、进度消息和处置清单。");
                 seed(db, "delivery", "项目交付协作", "项目协作", Mode.SEMI_PRIVATE, Status.PUBLISHED,
@@ -49,12 +42,11 @@ class PlatformService {
     }
 
     Account account(String id) {
-        return ACCOUNTS.stream().filter(account -> account.id().equals(id)).findFirst()
-                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "没有这个本地账号"));
+        return directory.account(id);
     }
 
     List<Facility> facilities(Account account) {
-        return FACILITIES.stream().filter(facility -> facility.org().equals(account.org())).toList();
+        return directory.facilities().stream().filter(facility -> facility.org().equals(account.org())).toList();
     }
 
     List<Service> catalog(String search, Mode mode) {
@@ -79,15 +71,28 @@ class PlatformService {
             List<Service> services = actor.role() == Role.ADMIN
                     ? db.all(SERVICE, Service.class) : db.byOwner(SERVICE, actor.org(), Service.class);
             List<Space> spaces = db.all(SPACE, Space.class);
-            return services.stream().map(service -> new ServiceView(service,
-                    db.byOwner(EVENT, service.id(), Event.class),
-                    spaces.stream().filter(space -> space.serviceId().equals(service.id())).count())).toList();
+            return services.stream().map(service -> {
+                List<Instance> instances = spaces.stream().filter(space -> space.serviceId().equals(service.id()))
+                        .filter(space -> space.state() != State.DELETED).map(space -> new Instance(space.id(),
+                                account(space.owner()).orgName(), account(space.owner()).name(), space.state(),
+                                space.version(), space.band(), space.facility().name(),
+                                db.byOwner(VISIT, space.id(), Visit.class))).toList();
+                return new ServiceView(service, db.byOwner(EVENT, service.id(), Event.class), instances.size(),
+                        instances, instances.stream().mapToLong(item -> item.visits().size()).sum());
+            }).toList();
+        });
+    }
+
+    Attachment download(Account actor, String id, Purpose purpose, boolean spaceFile) {
+        return store.read(db -> {
+            if (spaceFile) return Attachments.get(db, authorizedSpace(db, actor, id).template(), purpose);
+            Service service = actor.role() == Role.ADMIN ? service(db, id) : ownService(db, actor, id);
+            return Attachments.get(db, service.template(), purpose);
         });
     }
 
     Service saveService(Account actor, String id, Template draft) {
         requireRole(actor, Role.PROVIDER);
-        Template template = normalize(actor, draft);
         return store.write(db -> {
             Service previous = id == null ? null : ownService(db, actor, id);
             if (previous != null && switch (previous.status()) {
@@ -96,8 +101,10 @@ class PlatformService {
             }) {
                 throw error(HttpStatus.CONFLICT, "请在草稿、驳回或停用状态编辑服务");
             }
-            Service service = new Service(previous == null ? id() : previous.id(), actor.org(),
-                    actor.orgName(), template, Status.DRAFT, now());
+            String key = previous == null ? id() : previous.id();
+            Template template = normalize(db, key, previous, actor, draft);
+            Service service = new Service(key, actor.org(), actor.orgName(), template, Status.DRAFT, now(),
+                    previous == null ? 1 : previous.version() + 1);
             save(db, service);
             event(db, service, actor, previous == null ? "CREATED" : "UPDATED", "");
             return service;
@@ -141,7 +148,7 @@ class PlatformService {
                 default -> throw error(HttpStatus.BAD_REQUEST, "无效的状态操作");
             }
             Service updated = new Service(service.id(), service.org(), service.provider(),
-                    service.template(), next, now());
+                    service.template(), next, now(), service.version());
             save(db, updated);
             event(db, updated, actor, action, reason);
             return updated;
@@ -157,7 +164,7 @@ class PlatformService {
         return store.write(db -> {
             Service service = service(db, serviceId);
             for (Space existing : db.byOwner(SPACE, actor.org(), Space.class)) {
-                if (existing.serviceId().equals(serviceId)) {
+                if (existing.state() != State.DELETED && existing.serviceId().equals(serviceId)) {
                     authorizeSpace(db, actor, existing);
                     return existing;
                 }
@@ -166,15 +173,17 @@ class PlatformService {
             Template template = service.template();
             Facility facility = template.mode() == Mode.SHARED
                     ? facility(template.facilityId(), service.org()) : facility(facilityId, actor.org());
-            Space space = new Space(id(), service.id(), service.org(), actor.org(), actor.id(), spaceName,
-                    template.mode(), facility, template, now());
+            String spaceId = id();
+            Space space = new Space(spaceId, service.id(), service.org(), actor.org(), actor.id(), spaceName,
+                    template.mode(), facility, template, now(), directory.createBand(spaceId, actor),
+                    State.ACTIVE, service.version());
             db.put(SPACE, space.id(), space.org(), space);
             for (ResourceTemplate item : template.resources()) {
                 Resource resource = new Resource(id(), space.id(), item.type(), item.name(),
                         item.content(), item.shared(), List.of());
                 db.put(RESOURCE, resource.id(), space.id(), resource);
             }
-            event(db, service, actor, "SPACE_CREATED", "客户已开通服务");
+            audit(db, space, actor, "SPACE_CREATED", actor.id(), "", "ACTIVE");
             return space;
         });
     }
@@ -183,15 +192,39 @@ class PlatformService {
         return store.read(db -> {
             List<Space> candidates = actor.role() == Role.CUSTOMER ? db.byOwner(SPACE, actor.org(), Space.class)
                     : db.all(SPACE, Space.class);
-            return candidates.stream().filter(space -> access(db, actor, space))
+            return candidates.stream().filter(space -> space.state() == State.ACTIVE
+                            ? access(db, actor, space) : space.state() == State.PAUSED && space.owner().equals(actor.id()))
                     .map(space -> new SpaceSummary(space.id(), space.template().name(), space.name(),
-                            space.mode(), account(space.owner()).orgName(), space.createdAt())).toList();
+                            space.mode(), account(space.owner()).orgName(), space.createdAt(), space.state(),
+                            space.owner().equals(actor.id()))).toList();
+        });
+    }
+
+    State changeState(Account actor, String id, State next) {
+        return store.write(db -> {
+            Space space = existingSpace(db, id);
+            if (!actor.id().equals(space.owner()) || !actor.org().equals(space.org())) {
+                throw error(HttpStatus.FORBIDDEN, "仅本机构空间负责人可以管理实例");
+            }
+            if (next == null || next == space.state()) throw error(HttpStatus.CONFLICT, "无效的实例状态变更");
+            db.put(SPACE, id, space.org(), space.withState(next));
+            audit(db, space, actor, "INSTANCE_" + next, id, space.state().name(), next.name());
+            return next;
         });
     }
 
     SpaceView space(Account actor, String id) {
-        return store.read(db -> {
+        return space(actor, id, false);
+    }
+
+    SpaceView space(Account actor, String id, boolean entering) {
+        return store.write(db -> {
             Space space = authorizedSpace(db, actor, id);
+            // A deliberate entry counts once. Resource refreshes and rejected requests never count.
+            if (entering) {
+                Visit visit = new Visit(id(), id, actor.name(), now());
+                db.put(VISIT, visit.id(), id, visit);
+            }
             boolean manages = space.owner().equals(actor.id());
             List<Member> members = db.byOwner(MEMBER, id, Member.class);
             List<MemberView> people = new ArrayList<>();
@@ -200,16 +233,20 @@ class PlatformService {
                 people.add(new MemberView(account(member.accountId()), member.editor() ? "EDITOR" : "READER"));
             }
             if (space.mode() == Mode.SEMI_PRIVATE) {
-                ACCOUNTS.stream().filter(item -> item.role() == Role.PROVIDER && item.org().equals(space.providerOrg()))
+                directory.accounts().stream().filter(item -> item.role() == Role.PROVIDER && item.org().equals(space.providerOrg())
+                                && space.template().collaborators().contains(item.id()))
                         .forEach(item -> people.add(new MemberView(item, "PROVIDER")));
             }
-            List<Account> options = manages ? ACCOUNTS.stream().filter(item -> item.role() == Role.CUSTOMER)
+            List<Account> options = manages ? directory.accounts().stream().filter(item -> item.role() == Role.CUSTOMER)
                     .filter(item -> item.org().equals(space.org()) && !item.id().equals(space.owner()))
                     .filter(item -> members.stream().noneMatch(member -> member.accountId().equals(item.id())))
                     .toList() : List.of();
             List<Resource> resources = db.byOwner(RESOURCE, id, Resource.class);
             Collections.reverse(resources);
-            return new SpaceView(space, resources, people, options, canWrite(db, actor, space), manages);
+            return new SpaceView(space, resources, people, options, canWrite(db, actor, space), manages,
+                    manages ? db.byOwner(VISIT, id, Visit.class) : List.of(),
+                    manages ? db.byOwner(EVENT, space.serviceId(), Event.class).stream()
+                            .filter(event -> id.equals(event.spaceId())).toList() : List.of());
         });
     }
 
@@ -225,6 +262,12 @@ class PlatformService {
                 throw error(HttpStatus.FORBIDDEN, "仅可管理本机构的其他客户账号");
             }
             String key = memberKey(spaceId, accountId);
+            String before = db.find(MEMBER, key, Member.class).map(item -> item.editor() ? "EDITOR" : "READER")
+                    .orElse("NONE");
+            String after = editor == null ? "NONE" : editor ? "EDITOR" : "READER";
+            if (before.equals(after)) return null;
+            audit(db, space, actor, editor == null ? "REVOKE" : before.equals("NONE") ? "GRANT" : "CHANGE",
+                    accountId, before, after);
             if (editor == null) {
                 db.delete(MEMBER, key);
             } else {
@@ -274,11 +317,12 @@ class PlatformService {
             Resource updated = new Resource(resource.id(), spaceId, resource.type(), resource.name(),
                     content, false, entries);
             db.put(RESOURCE, updated.id(), spaceId, updated);
+            audit(db, space, actor, "RESOURCE_" + operation, resourceId, "", resource.type().name());
             return updated;
         });
     }
 
-    private Template normalize(Account actor, Template template) {
+    private Template normalize(PlatformStore.Session db, String key, Service previous, Account actor, Template template) {
         if (template == null || template.mode() == null) {
             throw error(HttpStatus.BAD_REQUEST, "请选择空间模式");
         }
@@ -293,17 +337,27 @@ class PlatformService {
                     text(item.content(), "资源说明或正文", 10000, false), item.shared());
         }).toList();
         String facilityId = template.mode() == Mode.SHARED ? facility(template.facilityId(), actor.org()).id() : "";
+        List<String> collaborators = template.mode() == Mode.SEMI_PRIVATE ? template.collaborators().stream()
+                .distinct().toList() : List.of();
+        for (String collaborator : collaborators) {
+            Account person = account(collaborator);
+            if (person.role() != Role.PROVIDER || !person.org().equals(actor.org())) {
+                throw error(HttpStatus.FORBIDDEN, "仅能指定本服务商的协作人员");
+            }
+        }
         return new Template(text(template.name(), "服务名称", 70, true),
                 text(template.description(), "简介", 500, true), text(template.category(), "分类", 30, true),
                 template.mode(), facilityId, text(template.protocol(), "服务协议", 10000, true),
                 text(template.instructions(), "使用说明", 10000, true),
-                template.editorMayWrite(), template.providerMayWrite(), resources);
+                template.editorMayWrite(), template.providerMayWrite(), resources, collaborators,
+                Attachments.save(db, key, previous, template.files()));
     }
 
     private boolean access(PlatformStore.Session db, Account actor, Space space) {
         return switch (actor.role()) {
             case ADMIN -> false;
-            case PROVIDER -> space.mode() == Mode.SEMI_PRIVATE && space.providerOrg().equals(actor.org());
+            case PROVIDER -> space.mode() == Mode.SEMI_PRIVATE && space.providerOrg().equals(actor.org())
+                    && space.template().collaborators().contains(actor.id());
             case CUSTOMER -> space.org().equals(actor.org()) && (space.owner().equals(actor.id())
                     || db.find(MEMBER, memberKey(space.id(), actor.id()), Member.class).isPresent());
         };
@@ -321,16 +375,20 @@ class PlatformService {
     }
 
     private void authorizeSpace(PlatformStore.Session db, Account actor, Space space) {
-        if (!access(db, actor, space)) {
+        if (space.state() != State.ACTIVE || !access(db, actor, space)) {
             throw error(HttpStatus.FORBIDDEN, "当前账号无权进入此空间");
         }
     }
 
     private Space authorizedSpace(PlatformStore.Session db, Account actor, String id) {
-        Space space = db.find(SPACE, id, Space.class)
-                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "服务空间不存在"));
+        Space space = existingSpace(db, id);
         authorizeSpace(db, actor, space);
         return space;
+    }
+
+    private Space existingSpace(PlatformStore.Session db, String id) {
+        return db.find(SPACE, id, Space.class).filter(space -> space.state() != State.DELETED)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "服务空间不存在"));
     }
 
     private Service service(PlatformStore.Session db, String id) {
@@ -339,6 +397,7 @@ class PlatformService {
 
     private Service ownService(PlatformStore.Session db, Account actor, String id) {
         Service service = service(db, id);
+        requireRole(actor, Role.PROVIDER);
         if (!service.org().equals(actor.org())) {
             throw error(HttpStatus.FORBIDDEN, "只能管理本机构的服务");
         }
@@ -346,7 +405,7 @@ class PlatformService {
     }
 
     private Facility facility(String id, String org) {
-        return FACILITIES.stream().filter(item -> item.id().equals(id) && item.org().equals(org)).findFirst()
+        return directory.facilities().stream().filter(item -> item.id().equals(id) && item.org().equals(org)).findFirst()
                 .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "请选择当前机构的可用设施区"));
     }
 
@@ -377,8 +436,14 @@ class PlatformService {
     }
 
     private static void event(PlatformStore.Session db, Service service, Account actor, String action, String note) {
-        Event entry = new Event(id(), service.id(), actor.name(), action, note, now());
+        Event entry = new Event(id(), service.id(), actor.name(), action, note, now(), null, null, null, null);
         db.put(EVENT, entry.id(), service.id(), entry);
+    }
+
+    private static void audit(PlatformStore.Session db, Space space, Account actor, String action,
+                              String target, String before, String after) {
+        Event event = new Event(id(), space.serviceId(), actor.name(), action, "", now(), space.id(), target, before, after);
+        db.put(EVENT, event.id(), space.serviceId(), event);
     }
 
     private static void requireRole(Account actor, Role role) {

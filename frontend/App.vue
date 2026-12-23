@@ -1,5 +1,8 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import Popconfirm from 'ant-design-vue/es/popconfirm';
+import SharePanel from './SharePanel.vue';
+import Attachments from './Attachments.vue';
 import ServiceForm from './ServiceForm.vue';
 import SpacePanel from './SpacePanel.vue';
 import { api, dateText, eventTypes, modes, resourceTypes, roles, statuses } from './platform';
@@ -26,6 +29,7 @@ const pending = ref(false);
 const notice = ref(null);
 const accountMenu = ref(false);
 
+const people = computed(() => accounts.value.filter(item => item.role === 'PROVIDER' && item.org === account.value?.org));
 const nav = computed(() => {
   if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', '审'], ['catalog', '服务商城', '商']];
   if (account.value?.role === 'PROVIDER') {
@@ -74,7 +78,12 @@ async function load(destination) {
   page.value = destination;
 }
 
+function clearLink() {
+  if (location.hash) history.replaceState(null, '', location.pathname);
+}
+
 function navigate(destination) {
+  clearLink();
   accountMenu.value = false;
   return perform(() => load(destination));
 }
@@ -83,6 +92,10 @@ function selectAccount(id) {
   return perform(async () => {
     account.value = await api('/session', 'POST', { accountId: id });
     accountMenu.value = false;
+    clearLink();
+    page.value = '';
+    activeReview.value = null;
+    editService.value = null;
     activeService.value = null;
     activeSpace.value = null;
     statusFilter.value = account.value.role === 'ADMIN' ? 'PENDING' : '';
@@ -93,14 +106,16 @@ function selectAccount(id) {
 }
 
 function showService(service) {
-  return perform(async () => {
-    activeService.value = await api(`/catalog/${service.id}`);
-    facilities.value = await api('/facilities');
-    facilityChoice.value = facilities.value[0]?.id || '';
-    spaceName.value = `${service.template.name}空间`;
-    accepted.value = false;
-    page.value = 'detail';
-  });
+  return perform(() => loadService(service));
+}
+
+async function loadService(service) {
+  activeService.value = await api(`/catalog/${service.id}`);
+  facilities.value = await api('/facilities');
+  facilityChoice.value = facilities.value[0]?.id || '';
+  spaceName.value = `${service.template.name}空间`;
+  accepted.value = false;
+  page.value = 'detail';
 }
 
 function openSpace(service) {
@@ -114,8 +129,17 @@ function openSpace(service) {
 }
 
 async function loadSpace(id) {
-  activeSpace.value = await api(`/spaces/${id}`);
+  activeSpace.value = await api(`/spaces/${id}/visits`, 'POST');
   page.value = 'space';
+}
+
+function changeInstance(space, state) {
+  return perform(async () => {
+    if (state === 'DELETED') await api(`/spaces/${space.id}`, 'DELETE');
+    else await api(`/spaces/${space.id}/state`, 'PUT', { state });
+    await load('spaces');
+    message(state === 'DELETED' ? '空间已删除，原入口已失效。' : '实例状态已更新。');
+  });
 }
 
 function refreshSpace() {
@@ -123,7 +147,13 @@ function refreshSpace() {
   if (!id) return;
   api(`/spaces/${id}`).then(view => {
     if (activeSpace.value?.space.id === id && page.value === 'space') activeSpace.value = view;
-  }).catch(error => message(error.message, 'error'));
+  }).catch(error => {
+    if (activeSpace.value?.space.id === id && page.value === 'space') {
+      activeSpace.value = null;
+      page.value = '';
+      message(error.message, 'error');
+    }
+  });
 }
 
 function showEditor(service = null) {
@@ -159,15 +189,47 @@ function setStatus(service, action) {
   });
 }
 
+function sharedRoute() {
+  return location.hash.match(/^#\/(catalog|spaces)\/([a-zA-Z0-9-]+)$/);
+}
+
+function onHashChange() {
+  const link = sharedRoute();
+  if (link && account.value) perform(() => followLink(link));
+}
+
+onUnmounted(() => window.removeEventListener('hashchange', onHashChange));
 onMounted(async () => {
+  window.addEventListener('hashchange', onHashChange);
   await perform(async () => {
     const session = await api('/session');
     accounts.value = session.accounts;
+    const link = sharedRoute();
+    if (link && !session.current) {
+      page.value = 'choose';
+      return;
+    }
     account.value = session.current || await api('/session', 'POST', { accountId: 'customer-a' });
     statusFilter.value = account.value.role === 'ADMIN' ? 'PENDING' : '';
     await load(account.value.role === 'CUSTOMER' ? 'catalog' : 'workbench');
+    if (link) await followLink(link);
   });
 });
+
+async function followLink(link) {
+  clearLink();
+  activeSpace.value = null;
+  if (page.value === 'space') await load('spaces');
+  if (link[1] === 'spaces') await loadSpace(link[2]);
+  else await loadService({ id: link[2] });
+}
+
+function chooseAccount(id) {
+  const link = sharedRoute();
+  return selectAccount(id).then(() => {
+    if (account.value?.id === id && link) return perform(() => followLink(link));
+  });
+}
 </script>
 
 <template>
@@ -207,10 +269,14 @@ onMounted(async () => {
       </header>
 
       <main class="content">
+        <section v-if="page === 'choose'" class="panel panel-pad stack">
+          <h2>选择本地账号后验证访问权限</h2>
+          <button v-for="person in accounts" :key="person.id" class="button" :disabled="pending" @click="chooseAccount(person.id)">{{ person.name }} · {{ person.orgName }}</button>
+        </section>
         <div v-if="notice" class="notice" :class="notice.type" role="status">
           <span>{{ notice.text }}</span><button class="text-button" aria-label="关闭提示" @click="notice = null">×</button>
         </div>
-        <div v-if="!account" class="empty">{{ pending ? '正在连接本地平台…' : '本地平台暂不可用。' }}</div>
+        <div v-if="!account && page !== 'choose'" class="empty">{{ pending ? '正在连接本地平台…' : '本地平台暂不可用。' }}</div>
 
         <template v-else-if="page === 'catalog'">
           <section class="hero">
@@ -263,6 +329,7 @@ onMounted(async () => {
                 </div>
               </div>
               <div><h2>服务协议</h2><p class="preserve">{{ activeService.template.protocol }}</p></div>
+              <SharePanel type="catalog" :id="activeService.id" :title="activeService.template.name" />
             </section>
             <section class="panel panel-pad order-card">
               <h2>开通服务空间</h2><p class="muted">{{ modes[activeService.template.mode].detail }}</p>
@@ -327,7 +394,7 @@ onMounted(async () => {
         <template v-else-if="page === 'edit'">
           <button class="text-button back" @click="navigate('workbench')">← 返回服务管理</button>
           <div class="page-heading"><div><h1>{{ editService ? '编辑服务' : '新建服务' }}</h1><p>保存草稿后，在服务列表提交审核。</p></div></div>
-          <ServiceForm :key="editService?.id || 'new'" :service="editService" :facilities="facilities" :pending="pending"
+          <ServiceForm :key="editService?.id || 'new'" :service="editService" :people="people" :facilities="facilities" :pending="pending"
             @save="saveTemplate" @cancel="navigate('workbench')" />
         </template>
 
@@ -347,10 +414,21 @@ onMounted(async () => {
                   <strong>{{ resource.name }}</strong><span class="pill neutral">{{ resourceTypes[resource.type] }}{{ resource.shared ? ' · 公共只读' : '' }}</span>
                 </div>
               </div>
-              <div><h2>权限</h2>
+              <Attachments :files="activeReview.service.template.files" :path="`workbench/${activeReview.service.id}`" />
+              <div><h2>权限 · 模板 V{{ activeReview.service.version }}</h2>
+                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">协作者 · {{ accounts.filter(a => activeReview.service.template.collaborators.includes(a.id)).map(a => a.name).join('、') || '未授权' }}</p>
                 <p>{{ modes[activeReview.service.template.mode].detail }}</p>
                 <p>编辑成员{{ activeReview.service.template.editorMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
                 <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">服务商协作者{{ activeReview.service.template.providerMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
+              </div>
+              <div v-if="account.role === 'PROVIDER'">
+                <h2>客户与实例 · {{ activeReview.spaceCount }} 个 · 访问 {{ activeReview.visits }} 次</h2>
+                <details v-for="item in activeReview.instances" :key="item.id" class="instance">
+                  <summary>{{ item.orgName }} · {{ item.owner }} · {{ item.state === 'ACTIVE' ? '使用中' : '已停用' }} · 访问 {{ item.visits.length }} 次</summary>
+                  <p>实例 {{ item.id }} · 模板 V{{ item.version }}</p>
+                  <p>{{ item.facility }} · {{ item.band.id }}</p>
+                  <p v-for="visit in item.visits" :key="visit.id">{{ dateText(visit.at) }} · {{ visit.actor }}</p>
+                </details>
               </div>
             </section>
             <div class="stack">
@@ -364,6 +442,7 @@ onMounted(async () => {
                 <h2>操作记录</h2>
                 <div v-for="event in activeReview.events" :key="event.id" class="entry">
                   <div><strong>{{ eventTypes[event.action] }}</strong><p v-if="event.note">{{ event.note }}</p>
+                    <p v-if="event.target">{{ event.target }} · {{ event.before }} → {{ event.after }}</p>
                     <small>{{ event.actor }} · {{ dateText(event.at) }}</small></div>
                 </div>
               </section>
@@ -379,7 +458,16 @@ onMounted(async () => {
                 <span class="pill" :class="space.mode.toLowerCase()">{{ modes[space.mode].label }}</span></div>
               <div><p class="card-category">{{ space.serviceName }}</p><h3>{{ space.name }}</h3></div>
               <p class="card-description">{{ space.orgName }} · {{ dateText(space.createdAt) }}</p>
-              <div class="card-footer row end"><button class="text-button" :disabled="pending" @click="perform(() => loadSpace(space.id))">进入空间 →</button></div>
+              <div class="card-footer row between">
+                <template v-if="space.canManage">
+                  <button class="text-button" :disabled="pending" @click="changeInstance(space, space.state === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')">{{ space.state === 'ACTIVE' ? '停用实例' : '恢复实例' }}</button>
+                  <Popconfirm title="删除后旧入口失效，原数据留在本地库，无法从界面恢复。" ok-text="确认删除" cancel-text="取消" @confirm="changeInstance(space, 'DELETED')">
+                    <button class="text-button danger" :disabled="pending">删除实例</button>
+                  </Popconfirm>
+                </template>
+                <button v-if="space.state === 'ACTIVE'" class="text-button" :disabled="pending" @click="perform(() => loadSpace(space.id))">进入空间 →</button>
+                <span v-else class="pill paused">已停用</span>
+              </div>
             </article>
           </div>
           <div v-else class="panel empty"><h2>暂无可访问的空间</h2><p v-if="account.role === 'CUSTOMER'">先到服务商城开通一个服务。</p>

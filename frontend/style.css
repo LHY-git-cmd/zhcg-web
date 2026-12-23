@@ -207,3 +207,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--teal); }
   .form-grid, .mode-options, .workspace-grid { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.share-actions { flex: 1 1 200px; min-width: 0; display: grid; gap: 10px; }
+.share-actions a { color: var(--teal); overflow-wrap: anywhere; }
+.instance { border-top: 1px solid var(--line); padding: 12px 0; line-height: 1.8; }
+.instance summary { cursor: pointer; color: var(--teal); font-weight: 600; }
+.facts dd, .form-section .row, .panel-pad .text-button { overflow-wrap: anywhere; }
+.account-menu { max-height: 75vh; overflow: auto; }

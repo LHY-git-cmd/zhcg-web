@@ -1,24 +1,49 @@
 <script setup>
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { modes, resourceTypes } from './platform';
 
-const props = defineProps({ service: Object, facilities: Array, pending: Boolean });
+const props = defineProps({ service: Object, people: Array, facilities: Array, pending: Boolean });
 const emit = defineEmits(['save', 'cancel']);
 const blank = () => ({
   name: '', description: '', category: '项目协作', mode: 'SHARED',
   facilityId: props.facilities[0]?.id || '', protocol: '', instructions: '',
+  files: [], collaborators: props.people.map(person => person.id).slice(0, 1),
   editorMayWrite: true, providerMayWrite: true,
   resources: [
-    { type: 'DOCUMENT', name: '使用文档', content: '', shared: true },
+    { type: 'DOCUMENT', name: '使用文档', content: '', shared: false },
     { type: 'BOARD', name: '消息板', content: '', shared: false },
     { type: 'TOOL', name: '事项清单', content: '', shared: false },
   ],
 });
 const form = reactive(props.service ? JSON.parse(JSON.stringify(props.service.template)) : blank());
+const uploading = ref(false);
+const uploadError = ref('');
+function removeFile(purpose) {
+  form.files = form.files.filter(item => item.purpose !== purpose);
+}
+async function selectFile(event, purpose) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  uploadError.value = '';
+  if (!file.size || file.size > 1024 * 1024 || !/\.(txt|pdf|docx)$/i.test(file.name)) {
+    uploadError.value = '请选择非空的 TXT、PDF 或 DOCX 文件，大小不超过 1 MiB。';
+    return;
+  }
+  uploading.value = true;
+  const reader = new FileReader();
+  reader.onload = () => {
+    removeFile(purpose);
+    form.files.push({ purpose, name: file.name, bytes: reader.result.split(',')[1] });
+  };
+  reader.onerror = () => { uploadError.value = '读取失败，请重新选择文件。'; };
+  reader.onloadend = () => { uploading.value = false; };
+  reader.readAsDataURL(file);
+}
 </script>
 
 <template>
-  <form class="form-layout" @submit.prevent="emit('save', form)">
+  <form class="form-layout" @submit.prevent="!uploading && emit('save', form)">
     <section class="panel form-section">
       <h2>基础信息</h2>
       <div class="form-grid">
@@ -30,6 +55,16 @@ const form = reactive(props.service ? JSON.parse(JSON.stringify(props.service.te
         <label>服务协议<textarea v-model.trim="form.protocol" rows="4" maxlength="10000" required /></label>
         <label>使用说明<textarea v-model.trim="form.instructions" rows="4" maxlength="10000" required /></label>
       </div>
+      <div class="form-grid">
+        <div v-for="(label, purpose) in { PROTOCOL: '协议附件', INSTRUCTIONS: '说明附件' }" :key="purpose">
+          <label>{{ label }}<input type="file" accept=".txt,.pdf,.docx" :disabled="uploading" @change="selectFile($event, purpose)" /></label>
+          <div v-for="file in form.files.filter(item => item.purpose === purpose)" :key="file.name" class="row">
+            {{ file.name }} <button class="text-button danger" type="button" @click="removeFile(purpose)">移除附件</button>
+          </div>
+        </div>
+      </div>
+      <small>上传 TXT、PDF 或 DOCX，每份不超过 1 MiB。仅供审核和授权空间内下载。</small>
+      <p v-if="uploadError" role="alert">{{ uploadError }}</p>
     </section>
     <section class="panel form-section">
       <h2>空间模式与权限</h2>
@@ -46,6 +81,12 @@ const form = reactive(props.service ? JSON.parse(JSON.stringify(props.service.te
         </select>
       </label>
       <label class="check"><input v-model="form.editorMayWrite" type="checkbox" />允许编辑成员修改本空间资源</label>
+      <div v-if="form.mode === 'SEMI_PRIVATE'">
+        <strong>服务商协作者</strong> · 未勾选的人员不能进入客户空间
+        <label v-for="person in people" :key="person.id" class="check">
+          <input v-model="form.collaborators" type="checkbox" :value="person.id" />{{ person.name }}
+        </label>
+      </div>
       <label v-if="form.mode === 'SEMI_PRIVATE'" class="check">
         <input v-model="form.providerMayWrite" type="checkbox" />允许服务商协作者修改本空间资源
       </label>
@@ -75,7 +116,7 @@ const form = reactive(props.service ? JSON.parse(JSON.stringify(props.service.te
     </section>
     <div class="row end">
       <button type="button" class="button" @click="emit('cancel')">取消</button>
-      <button type="submit" class="button primary" :disabled="pending">{{ pending ? '正在保存…' : '保存草稿' }}</button>
+      <button type="submit" class="button primary" :disabled="pending || uploading">{{ pending ? '正在保存…' : '保存草稿' }}</button>
     </div>
   </form>
 </template>

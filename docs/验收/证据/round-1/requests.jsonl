@@ -1,0 +1,168 @@
+{"at": "2026-12-23T20:17:48.833+08:00", "actor": "provider", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 20.481}
+{"at": "2026-12-23T20:17:48.927+08:00", "actor": "admin", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 20.565}
+{"at": "2026-12-23T20:17:49.021+08:00", "actor": "customer-a", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 23.409}
+{"at": "2026-12-23T20:17:49.112+08:00", "actor": "customer-b", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 16.616}
+{"at": "2026-12-23T20:17:49.221+08:00", "actor": "customer-staff", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 27.742}
+{"at": "2026-12-23T20:17:49.314+08:00", "actor": "provider-team", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 20.411}
+{"at": "2026-12-23T20:17:49.408+08:00", "actor": "provider-other", "method": "POST", "path": "/session", "expected": 200, "actual": 200, "ms": 28.006}
+{"at": "2026-12-23T20:17:49.500+08:00", "actor": "provider", "method": "GET", "path": "/session", "expected": 200, "actual": 200, "ms": 24.065}
+{"at": "2026-12-23T20:17:49.515+08:00", "actor": "admin", "method": "GET", "path": "/session", "expected": 200, "actual": 200, "ms": 15.159}
+{"at": "2026-12-23T20:17:49.531+08:00", "actor": "customer-a", "method": "GET", "path": "/session", "expected": 200, "actual": 200, "ms": 15.543}
+{"at": "2026-12-23T20:17:49.546+08:00", "actor": "customer-b", "method": "GET", "path": "/session", "expected": 200, "actual": 200, "ms": 15.381}
+{"at": "2026-12-23T20:17:49.562+08:00", "actor": null, "method": "GET", "path": "/spaces", "expected": 401, "actual": 401, "ms": 15.486, "reason": "请先选择本地演示账号", "case": "D01", "check": "未登录读取空间"}
+{"at": "2026-12-23T20:17:49.578+08:00", "actor": "customer-a", "method": "GET", "path": "/workbench", "expected": 403, "actual": 403, "ms": 15.535, "reason": "当前账号无权进入工作台", "case": "D02", "check": "客户进入工作台"}
+{"at": "2026-12-23T20:17:49.596+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 400, "actual": 400, "ms": 18.484, "reason": "服务协议必须符合 1 至 10000 字的限制"}
+{"at": "2026-12-23T20:17:49.621+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 201, "actual": 201, "ms": 24.25}
+{"at": "2026-12-23T20:17:49.644+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 22.871}
+{"at": "2026-12-23T20:17:49.657+08:00", "actor": "provider", "method": "GET", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/files/PROTOCOL", "expected": 200, "actual": 200, "ms": 13.009}
+{"at": "2026-12-23T20:17:49.682+08:00", "actor": "provider", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 200, "actual": 200, "ms": 24.591}
+{"at": "2026-12-23T20:17:49.707+08:00", "actor": "admin", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 25.193}
+{"at": "2026-12-23T20:17:49.735+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SHARED+6b9dfa", "expected": 200, "actual": 200, "ms": 27.225}
+{"at": "2026-12-23T20:17:49.749+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/a86f3159-7984-47ad-ad52-057b4f063dea/spaces", "expected": 409, "actual": 409, "ms": 14.821, "reason": "当前服务状态不支持此操作"}
+{"at": "2026-12-23T20:17:49.765+08:00", "actor": "customer-a", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 403, "actual": 403, "ms": 15.19, "reason": "当前账号无权执行此操作", "case": "D03", "check": "客户审批"}
+{"at": "2026-12-23T20:17:49.780+08:00", "actor": "provider", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 403, "actual": 403, "ms": 14.853, "reason": "当前账号无权执行此操作", "case": "D04", "check": "服务商自审"}
+{"at": "2026-12-23T20:17:49.795+08:00", "actor": "provider-other", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 403, "actual": 403, "ms": 15.544, "reason": "只能管理本机构的服务", "case": "D05", "check": "其他服务商撤回"}
+{"at": "2026-12-23T20:17:49.811+08:00", "actor": "provider-other", "method": "GET", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/files/PROTOCOL", "expected": 403, "actual": 403, "ms": 15.299, "reason": "只能管理本机构的服务", "case": "D06", "check": "其他服务商读附件"}
+{"at": "2026-12-23T20:17:49.826+08:00", "actor": "customer-a", "method": "GET", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/files/INSTRUCTIONS", "expected": 403, "actual": 403, "ms": 15.037, "reason": "当前账号无权执行此操作", "case": "D07", "check": "客户读取审核附件"}
+{"at": "2026-12-23T20:17:49.840+08:00", "actor": "admin", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 400, "actual": 400, "ms": 14.205, "reason": "审核意见必须符合 1 至 500 字的限制"}
+{"at": "2026-12-23T20:17:49.864+08:00", "actor": "admin", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 200, "actual": 200, "ms": 23.461}
+{"at": "2026-12-23T20:17:49.886+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SHARED+6b9dfa", "expected": 200, "actual": 200, "ms": 22.3}
+{"at": "2026-12-23T20:17:49.910+08:00", "actor": "provider", "method": "PUT", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea", "expected": 200, "actual": 200, "ms": 23.849}
+{"at": "2026-12-23T20:17:49.943+08:00", "actor": "provider", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 200, "actual": 200, "ms": 32.591}
+{"at": "2026-12-23T20:17:49.976+08:00", "actor": "admin", "method": "POST", "path": "/workbench/a86f3159-7984-47ad-ad52-057b4f063dea/status", "expected": 200, "actual": 200, "ms": 33.312}
+{"at": "2026-12-23T20:17:49.998+08:00", "actor": "customer-b", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SHARED+6b9dfa", "expected": 200, "actual": 200, "ms": 21.722}
+{"at": "2026-12-23T20:17:50.011+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/a86f3159-7984-47ad-ad52-057b4f063dea/spaces", "expected": 400, "actual": 400, "ms": 12.937, "reason": "请先阅读并同意服务协议"}
+{"at": "2026-12-23T20:17:50.039+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/a86f3159-7984-47ad-ad52-057b4f063dea/spaces", "expected": 200, "actual": 200, "ms": 27.727}
+{"at": "2026-12-23T20:17:50.070+08:00", "actor": "customer-b", "method": "POST", "path": "/catalog/a86f3159-7984-47ad-ad52-057b4f063dea/spaces", "expected": 200, "actual": 200, "ms": 30.325}
+{"at": "2026-12-23T20:17:50.090+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/a86f3159-7984-47ad-ad52-057b4f063dea/spaces", "expected": 200, "actual": 200, "ms": 20.44}
+{"at": "2026-12-23T20:17:50.121+08:00", "actor": "provider", "method": "GET", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca", "expected": 403, "actual": 403, "ms": 30.104, "reason": "当前账号无权进入此空间", "case": "D08", "check": "SHARED 服务商进入"}
+{"at": "2026-12-23T20:17:50.145+08:00", "actor": "customer-a", "method": "POST", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/visits", "expected": 200, "actual": 200, "ms": 24.376}
+{"at": "2026-12-23T20:17:50.169+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/files/INSTRUCTIONS", "expected": 200, "actual": 200, "ms": 23.783}
+{"at": "2026-12-23T20:17:50.205+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/d3cb8f97-e3d2-4bf5-97db-8af381ee1096", "expected": 200, "actual": 200, "ms": 35.583}
+{"at": "2026-12-23T20:17:50.242+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/resources/6e26c32a-40b7-4994-85b9-673550910a24", "expected": 200, "actual": 200, "ms": 36.652}
+{"at": "2026-12-23T20:17:50.269+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/resources/bf60217f-f7dc-467f-b568-8b4334a562a1", "expected": 200, "actual": 200, "ms": 27.539}
+{"at": "2026-12-23T20:17:50.301+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/resources/e9ca5c3b-c28d-45e9-8a71-966953b7913e", "expected": 200, "actual": 200, "ms": 32.001}
+{"at": "2026-12-23T20:17:50.332+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/resources/e9ca5c3b-c28d-45e9-8a71-966953b7913e", "expected": 200, "actual": 200, "ms": 30.551}
+{"at": "2026-12-23T20:17:50.363+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/members/customer-staff", "expected": 204, "actual": 204, "ms": 30.671}
+{"at": "2026-12-23T20:17:50.394+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/visits", "expected": 200, "actual": 200, "ms": 30.804}
+{"at": "2026-12-23T20:17:50.426+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/members/customer-staff", "expected": 204, "actual": 204, "ms": 31.649}
+{"at": "2026-12-23T20:17:50.448+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca", "expected": 200, "actual": 200, "ms": 22.496}
+{"at": "2026-12-23T20:17:50.465+08:00", "actor": "customer-staff", "method": "PATCH", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/resources/6e26c32a-40b7-4994-85b9-673550910a24", "expected": 403, "actual": 403, "ms": 16.465, "reason": "当前角色只有读取权限"}
+{"at": "2026-12-23T20:17:50.487+08:00", "actor": "customer-a", "method": "DELETE", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/members/customer-staff", "expected": 204, "actual": 204, "ms": 22.027}
+{"at": "2026-12-23T20:17:50.510+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/visits", "expected": 403, "actual": 403, "ms": 23.381, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:50.526+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/b0d83817-82b9-4836-888d-664aba7e9eca/files/PROTOCOL", "expected": 403, "actual": 403, "ms": 15.244, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:50.544+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 18.184}
+{"at": "2026-12-23T20:17:50.573+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/d3cb8f97-e3d2-4bf5-97db-8af381ee1096", "expected": 200, "actual": 200, "ms": 28.442}
+{"at": "2026-12-23T20:17:50.601+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 400, "actual": 400, "ms": 27.805, "reason": "服务协议必须符合 1 至 10000 字的限制"}
+{"at": "2026-12-23T20:17:50.629+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 201, "actual": 201, "ms": 27.683}
+{"at": "2026-12-23T20:17:50.652+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 23.375}
+{"at": "2026-12-23T20:17:50.681+08:00", "actor": "provider", "method": "GET", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/files/PROTOCOL", "expected": 200, "actual": 200, "ms": 28.072}
+{"at": "2026-12-23T20:17:50.704+08:00", "actor": "provider", "method": "POST", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/status", "expected": 200, "actual": 200, "ms": 23.753}
+{"at": "2026-12-23T20:17:50.736+08:00", "actor": "admin", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 31.633}
+{"at": "2026-12-23T20:17:50.759+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SEMI_PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 21.907}
+{"at": "2026-12-23T20:17:50.775+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 409, "actual": 409, "ms": 16.031, "reason": "当前服务状态不支持此操作"}
+{"at": "2026-12-23T20:17:50.780+08:00", "actor": "admin", "method": "POST", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/status", "expected": 400, "actual": 400, "ms": 4.562, "reason": "审核意见必须符合 1 至 500 字的限制"}
+{"at": "2026-12-23T20:17:50.815+08:00", "actor": "admin", "method": "POST", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/status", "expected": 200, "actual": 200, "ms": 35.506}
+{"at": "2026-12-23T20:17:50.838+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SEMI_PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 22.239}
+{"at": "2026-12-23T20:17:50.862+08:00", "actor": "provider", "method": "PUT", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164", "expected": 200, "actual": 200, "ms": 24.307}
+{"at": "2026-12-23T20:17:50.892+08:00", "actor": "provider", "method": "POST", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/status", "expected": 200, "actual": 200, "ms": 29.627}
+{"at": "2026-12-23T20:17:50.923+08:00", "actor": "admin", "method": "POST", "path": "/workbench/8d1c26f9-262c-46eb-8375-0d860c029164/status", "expected": 200, "actual": 200, "ms": 31.466}
+{"at": "2026-12-23T20:17:50.945+08:00", "actor": "customer-b", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+SEMI_PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 21.095}
+{"at": "2026-12-23T20:17:50.959+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 400, "actual": 400, "ms": 13.905, "reason": "请先阅读并同意服务协议"}
+{"at": "2026-12-23T20:17:50.977+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 400, "actual": 400, "ms": 18.078, "reason": "请选择当前机构的可用设施区"}
+{"at": "2026-12-23T20:17:50.994+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 16.932}
+{"at": "2026-12-23T20:17:51.017+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 200, "actual": 200, "ms": 23.115}
+{"at": "2026-12-23T20:17:51.048+08:00", "actor": "customer-b", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 200, "actual": 200, "ms": 30.997}
+{"at": "2026-12-23T20:17:51.071+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/8d1c26f9-262c-46eb-8375-0d860c029164/spaces", "expected": 200, "actual": 200, "ms": 22.778}
+{"at": "2026-12-23T20:17:51.086+08:00", "actor": "provider", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392", "expected": 200, "actual": 200, "ms": 14.738}
+{"at": "2026-12-23T20:17:51.101+08:00", "actor": "provider-team", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392", "expected": 403, "actual": 403, "ms": 14.775, "reason": "当前账号无权进入此空间", "case": "D09", "check": "未指定的同服务商协作者"}
+{"at": "2026-12-23T20:17:51.106+08:00", "actor": "provider-other", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392", "expected": 403, "actual": 403, "ms": 4.329, "reason": "当前账号无权进入此空间", "case": "D10", "check": "其他服务商访问半私有"}
+{"at": "2026-12-23T20:17:51.142+08:00", "actor": "customer-a", "method": "POST", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/visits", "expected": 200, "actual": 200, "ms": 35.782}
+{"at": "2026-12-23T20:17:51.165+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/files/INSTRUCTIONS", "expected": 200, "actual": 200, "ms": 23.703}
+{"at": "2026-12-23T20:17:51.181+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/c1faf4cb-a83b-4453-be33-ff6e65ccb595", "expected": 200, "actual": 200, "ms": 15.603}
+{"at": "2026-12-23T20:17:51.205+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/resources/8620f65c-5d13-4f00-9146-b173d9cd4310", "expected": 200, "actual": 200, "ms": 23.826}
+{"at": "2026-12-23T20:17:51.237+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/resources/a2aef74f-765c-43e4-93f1-5744a3a28363", "expected": 200, "actual": 200, "ms": 31.516}
+{"at": "2026-12-23T20:17:51.268+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/resources/d25ed31b-2adb-4b16-b4d6-b4318fccf7fa", "expected": 200, "actual": 200, "ms": 31.061}
+{"at": "2026-12-23T20:17:51.299+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/resources/d25ed31b-2adb-4b16-b4d6-b4318fccf7fa", "expected": 200, "actual": 200, "ms": 31.031}
+{"at": "2026-12-23T20:17:51.330+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/members/customer-staff", "expected": 204, "actual": 204, "ms": 30.851}
+{"at": "2026-12-23T20:17:51.361+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/visits", "expected": 200, "actual": 200, "ms": 31.103}
+{"at": "2026-12-23T20:17:51.392+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/members/customer-staff", "expected": 204, "actual": 204, "ms": 30.449}
+{"at": "2026-12-23T20:17:51.416+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392", "expected": 200, "actual": 200, "ms": 24.284}
+{"at": "2026-12-23T20:17:51.432+08:00", "actor": "customer-staff", "method": "PATCH", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/resources/8620f65c-5d13-4f00-9146-b173d9cd4310", "expected": 403, "actual": 403, "ms": 15.65, "reason": "当前角色只有读取权限"}
+{"at": "2026-12-23T20:17:51.454+08:00", "actor": "customer-a", "method": "DELETE", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/members/customer-staff", "expected": 204, "actual": 204, "ms": 21.71}
+{"at": "2026-12-23T20:17:51.477+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/visits", "expected": 403, "actual": 403, "ms": 23.043, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:51.493+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/4b71a5e6-e862-41d3-8e7e-e5fc42369392/files/PROTOCOL", "expected": 403, "actual": 403, "ms": 16.012, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:51.511+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 17.199}
+{"at": "2026-12-23T20:17:51.545+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/c1faf4cb-a83b-4453-be33-ff6e65ccb595", "expected": 200, "actual": 200, "ms": 33.553}
+{"at": "2026-12-23T20:17:51.570+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 400, "actual": 400, "ms": 25.377, "reason": "服务协议必须符合 1 至 10000 字的限制"}
+{"at": "2026-12-23T20:17:51.595+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 201, "actual": 201, "ms": 25.232}
+{"at": "2026-12-23T20:17:51.621+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 25.159}
+{"at": "2026-12-23T20:17:51.649+08:00", "actor": "provider", "method": "GET", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/files/PROTOCOL", "expected": 200, "actual": 200, "ms": 27.625}
+{"at": "2026-12-23T20:17:51.673+08:00", "actor": "provider", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 23.724}
+{"at": "2026-12-23T20:17:51.696+08:00", "actor": "admin", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 23.166}
+{"at": "2026-12-23T20:17:51.725+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 28.879}
+{"at": "2026-12-23T20:17:51.743+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 409, "actual": 409, "ms": 17.838, "reason": "当前服务状态不支持此操作"}
+{"at": "2026-12-23T20:17:51.772+08:00", "actor": "admin", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 400, "actual": 400, "ms": 29.276, "reason": "审核意见必须符合 1 至 500 字的限制"}
+{"at": "2026-12-23T20:17:51.795+08:00", "actor": "admin", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 21.976}
+{"at": "2026-12-23T20:17:51.819+08:00", "actor": "customer-a", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 24.09}
+{"at": "2026-12-23T20:17:51.844+08:00", "actor": "provider", "method": "PUT", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0", "expected": 200, "actual": 200, "ms": 25.473}
+{"at": "2026-12-23T20:17:51.875+08:00", "actor": "provider", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 30.045}
+{"at": "2026-12-23T20:17:51.904+08:00", "actor": "admin", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 29.608}
+{"at": "2026-12-23T20:17:51.927+08:00", "actor": "customer-b", "method": "GET", "path": "/catalog?search=%E7%AC%AC1%E8%BD%AE+PRIVATE+6b9dfa", "expected": 200, "actual": 200, "ms": 22.837}
+{"at": "2026-12-23T20:17:51.942+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 400, "actual": 400, "ms": 14.774, "reason": "请先阅读并同意服务协议"}
+{"at": "2026-12-23T20:17:51.960+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 400, "actual": 400, "ms": 17.986, "reason": "请选择当前机构的可用设施区"}
+{"at": "2026-12-23T20:17:51.977+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 16.733}
+{"at": "2026-12-23T20:17:52.015+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 200, "actual": 200, "ms": 37.947}
+{"at": "2026-12-23T20:17:52.046+08:00", "actor": "customer-b", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 200, "actual": 200, "ms": 30.581}
+{"at": "2026-12-23T20:17:52.069+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 200, "actual": 200, "ms": 22.197}
+{"at": "2026-12-23T20:17:52.084+08:00", "actor": "provider", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 403, "actual": 403, "ms": 14.95, "reason": "当前账号无权进入此空间", "case": "D11", "check": "PRIVATE 服务商进入"}
+{"at": "2026-12-23T20:17:52.108+08:00", "actor": "customer-a", "method": "POST", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/visits", "expected": 200, "actual": 200, "ms": 24.658}
+{"at": "2026-12-23T20:17:52.132+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/files/INSTRUCTIONS", "expected": 200, "actual": 200, "ms": 23.284}
+{"at": "2026-12-23T20:17:52.148+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/f2d83437-54ea-4b42-9de9-9269fb5f0211", "expected": 200, "actual": 200, "ms": 15.667}
+{"at": "2026-12-23T20:17:52.163+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/f2d83437-54ea-4b42-9de9-9269fb5f0211", "expected": 403, "actual": 403, "ms": 15.172, "reason": "当前账号无权进入此空间", "case": "D12", "check": "甲读乙空间"}
+{"at": "2026-12-23T20:17:52.179+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 403, "actual": 403, "ms": 15.879, "reason": "当前账号无权进入此空间", "case": "D13", "check": "乙读甲空间"}
+{"at": "2026-12-23T20:17:52.194+08:00", "actor": "admin", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 403, "actual": 403, "ms": 15.277, "reason": "当前账号无权进入此空间", "case": "D14", "check": "管理员进入私有空间"}
+{"at": "2026-12-23T20:17:52.211+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/members/customer-b", "expected": 403, "actual": 403, "ms": 16.746, "reason": "仅可管理本机构的其他客户账号", "case": "D15", "check": "跨机构授权"}
+{"at": "2026-12-23T20:17:52.227+08:00", "actor": "customer-b", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/state", "expected": 403, "actual": 403, "ms": 15.299, "reason": "仅本机构空间负责人可以管理实例", "case": "D16", "check": "跨机构停用"}
+{"at": "2026-12-23T20:17:52.241+08:00", "actor": "customer-b", "method": "DELETE", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 403, "actual": 403, "ms": 14.225, "reason": "仅本机构空间负责人可以管理实例", "case": "D17", "check": "跨机构删除"}
+{"at": "2026-12-23T20:17:52.256+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/files/PROTOCOL", "expected": 403, "actual": 403, "ms": 14.841, "reason": "当前账号无权进入此空间", "case": "D18", "check": "跨机构下载空间附件"}
+{"at": "2026-12-23T20:17:52.280+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/resources/59ba56ce-9683-4f3a-b092-64b0fa1c28cd", "expected": 200, "actual": 200, "ms": 23.802}
+{"at": "2026-12-23T20:17:52.310+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/resources/fd740972-ed50-4a9a-9554-e03a8ebd7cae", "expected": 200, "actual": 200, "ms": 30.346}
+{"at": "2026-12-23T20:17:52.342+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/resources/cd0fb1a4-90c6-4c18-8994-6e415a15b807", "expected": 200, "actual": 200, "ms": 31.785}
+{"at": "2026-12-23T20:17:52.377+08:00", "actor": "customer-a", "method": "PATCH", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/resources/cd0fb1a4-90c6-4c18-8994-6e415a15b807", "expected": 200, "actual": 200, "ms": 34.317}
+{"at": "2026-12-23T20:17:52.405+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/members/customer-staff", "expected": 204, "actual": 204, "ms": 28.303}
+{"at": "2026-12-23T20:17:52.437+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/visits", "expected": 200, "actual": 200, "ms": 32.427}
+{"at": "2026-12-23T20:17:52.468+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/members/customer-staff", "expected": 204, "actual": 204, "ms": 30.865}
+{"at": "2026-12-23T20:17:52.494+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 200, "actual": 200, "ms": 25.0}
+{"at": "2026-12-23T20:17:52.509+08:00", "actor": "customer-staff", "method": "PATCH", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/resources/59ba56ce-9683-4f3a-b092-64b0fa1c28cd", "expected": 403, "actual": 403, "ms": 14.936, "reason": "当前角色只有读取权限"}
+{"at": "2026-12-23T20:17:52.532+08:00", "actor": "customer-a", "method": "DELETE", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/members/customer-staff", "expected": 204, "actual": 204, "ms": 23.672}
+{"at": "2026-12-23T20:17:52.557+08:00", "actor": "customer-staff", "method": "POST", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/visits", "expected": 403, "actual": 403, "ms": 24.061, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:52.572+08:00", "actor": "customer-staff", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/files/PROTOCOL", "expected": 403, "actual": 403, "ms": 15.335, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:52.605+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 32.171}
+{"at": "2026-12-23T20:17:52.634+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/f2d83437-54ea-4b42-9de9-9269fb5f0211", "expected": 200, "actual": 200, "ms": 28.719}
+{"at": "2026-12-23T20:17:52.658+08:00", "actor": "provider", "method": "POST", "path": "/workbench", "expected": 201, "actual": 201, "ms": 23.832}
+{"at": "2026-12-23T20:17:52.687+08:00", "actor": "provider", "method": "POST", "path": "/workbench/206a02d2-b760-456f-9950-4cd1384cf31c/status", "expected": 200, "actual": 200, "ms": 28.812}
+{"at": "2026-12-23T20:17:52.718+08:00", "actor": "admin", "method": "POST", "path": "/workbench/206a02d2-b760-456f-9950-4cd1384cf31c/status", "expected": 200, "actual": 200, "ms": 31.69}
+{"at": "2026-12-23T20:17:52.751+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/206a02d2-b760-456f-9950-4cd1384cf31c/spaces", "expected": 200, "actual": 200, "ms": 31.979}
+{"at": "2026-12-23T20:17:52.782+08:00", "actor": "provider", "method": "POST", "path": "/workbench/206a02d2-b760-456f-9950-4cd1384cf31c/status", "expected": 200, "actual": 200, "ms": 31.1}
+{"at": "2026-12-23T20:17:52.804+08:00", "actor": "customer-b", "method": "POST", "path": "/catalog/206a02d2-b760-456f-9950-4cd1384cf31c/spaces", "expected": 409, "actual": 409, "ms": 22.422, "reason": "当前服务状态不支持此操作"}
+{"at": "2026-12-23T20:17:52.834+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/e779e6e4-3ed5-40a5-b470-5c51b5cb8241", "expected": 200, "actual": 200, "ms": 29.706}
+{"at": "2026-12-23T20:17:52.859+08:00", "actor": "provider", "method": "POST", "path": "/workbench/206a02d2-b760-456f-9950-4cd1384cf31c/status", "expected": 200, "actual": 200, "ms": 24.092}
+{"at": "2026-12-23T20:17:52.888+08:00", "actor": "customer-b", "method": "POST", "path": "/catalog/206a02d2-b760-456f-9950-4cd1384cf31c/spaces", "expected": 200, "actual": 200, "ms": 29.642}
+{"at": "2026-12-23T20:17:52.918+08:00", "actor": "provider", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 30.003}
+{"at": "2026-12-23T20:17:52.950+08:00", "actor": "provider", "method": "PUT", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0", "expected": 200, "actual": 200, "ms": 31.73}
+{"at": "2026-12-23T20:17:52.981+08:00", "actor": "provider", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 30.285}
+{"at": "2026-12-23T20:17:53.012+08:00", "actor": "admin", "method": "POST", "path": "/workbench/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/status", "expected": 200, "actual": 200, "ms": 31.238}
+{"at": "2026-12-23T20:17:53.036+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 200, "actual": 200, "ms": 23.601}
+{"at": "2026-12-23T20:17:53.058+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/state", "expected": 200, "actual": 200, "ms": 22.45}
+{"at": "2026-12-23T20:17:53.082+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 403, "actual": 403, "ms": 23.759, "reason": "当前账号无权进入此空间"}
+{"at": "2026-12-23T20:17:53.099+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/f2d83437-54ea-4b42-9de9-9269fb5f0211", "expected": 200, "actual": 200, "ms": 16.445}
+{"at": "2026-12-23T20:17:53.121+08:00", "actor": "customer-a", "method": "PUT", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/state", "expected": 200, "actual": 200, "ms": 21.506}
+{"at": "2026-12-23T20:17:53.144+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 200, "actual": 200, "ms": 23.464}
+{"at": "2026-12-23T20:17:53.167+08:00", "actor": "customer-a", "method": "DELETE", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 200, "actual": 200, "ms": 22.817}
+{"at": "2026-12-23T20:17:53.190+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2", "expected": 404, "actual": 404, "ms": 23.103, "reason": "服务空间不存在"}
+{"at": "2026-12-23T20:17:53.205+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/c6e30e23-0ba9-4cee-969b-09e7b0ff90f2/files/PROTOCOL", "expected": 404, "actual": 404, "ms": 14.208, "reason": "服务空间不存在"}
+{"at": "2026-12-23T20:17:53.221+08:00", "actor": "customer-b", "method": "GET", "path": "/spaces/f2d83437-54ea-4b42-9de9-9269fb5f0211", "expected": 200, "actual": 200, "ms": 15.833}
+{"at": "2026-12-23T20:17:53.239+08:00", "actor": "provider", "method": "GET", "path": "/workbench", "expected": 200, "actual": 200, "ms": 18.261}
+{"at": "2026-12-23T20:17:53.278+08:00", "actor": "customer-a", "method": "POST", "path": "/catalog/4ea37862-9644-45f5-8aaf-919a7ddfcbb0/spaces", "expected": 200, "actual": 200, "ms": 37.956}
+{"at": "2026-12-23T20:17:53.300+08:00", "actor": "customer-a", "method": "GET", "path": "/spaces/fdadab79-9d79-453a-a707-4000d96e5015", "expected": 200, "actual": 200, "ms": 21.883}

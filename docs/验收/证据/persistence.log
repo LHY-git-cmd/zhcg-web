@@ -1,0 +1,10 @@
+Legacy database 1d13cec, isolated copy
+PASS: space and edited document survived restart
+
+PASS: invalid enum and malformed JSON use the API error envelope
+PASS: registration, reject and resubmit, publish, pause, resume, three modes, tenant boundaries
+PASS: document read/write, message board, checklist state, shared-resource write protection
+PASS: member invitation, explicit role changes, invalid updates and revocation
+PERSISTENCE_SPACE=c36ac579-3c6e-4686-b7ae-bbfbe8d8a9f3
+
+PASS: space and edited document survived restart

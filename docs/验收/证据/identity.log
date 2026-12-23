@@ -1,0 +1,3 @@
+platform.identity=wetoband, missing gateway, exit=1
+Parameter 1 of constructor in local.platform.PlatformService required a bean of type 'local.platform.PlatformDirectory' that could not be found.
+Consider defining a bean of type 'local.platform.PlatformDirectory' in your configuration.

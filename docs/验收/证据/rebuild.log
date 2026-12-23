@@ -1,0 +1,9 @@
+added 107 packages in 15s
+✓ built in 4.33s
+[INFO] Compiling 9 source files with javac [debug parameters release 17] to target\classes
+[INFO] Compiling 3 source files with javac [debug parameters release 17] to target\test-classes
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in local.platform.CatalogQueryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.940 s -- in local.platform.LifecycleTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.697 s -- in local.platform.PlatformServiceTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

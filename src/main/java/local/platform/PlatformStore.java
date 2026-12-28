@@ -19,7 +19,7 @@ import java.util.function.Function;
 
 @Repository
 class PlatformStore {
-    enum Table { SERVICE, SPACE, RESOURCE, MEMBER, EVENT, ATTACHMENT, VISIT }
+    enum Table { SERVICE, SPACE, RESOURCE, MEMBER, EVENT, ATTACHMENT, VISIT, FACILITY, PROVIDER_GRANTS }
     private final SqlSessionFactory sessions;
     private final ObjectMapper json;
 

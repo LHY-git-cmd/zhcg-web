@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static local.platform.PlatformData.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -91,15 +92,15 @@ class PlatformServiceTest {
     @Test
     void pausedServiceKeepsExistingSpaceButRejectsNewSpace() {
         String id = publish(template(Mode.SHARED));
-        Space opened = platform.createSpace(north, id, "北辰协作", null, true);
+        Space opened = platform.createSpace(north, id, "北辰协作", null, true, 1, Map.of());
         platform.transition(provider, id, "PAUSE", null);
 
         assertStatus(HttpStatus.NOT_FOUND, () -> platform.catalogDetail(id));
-        assertStatus(HttpStatus.CONFLICT, () -> platform.createSpace(south, id, "向南协作", null, true));
+        assertStatus(HttpStatus.CONFLICT, () -> platform.createSpace(south, id, "向南协作", null, true, 1, Map.of()));
         assertEquals(opened.id(), platform.space(north, opened.id()).space().id());
-        assertEquals(opened.id(), platform.createSpace(north, id, "再次开通", null, true).id());
+        assertEquals(opened.id(), platform.createSpace(north, id, "再次开通", null, true, 1, Map.of()).id());
         platform.transition(provider, id, "RESUME", null);
-        assertNotEquals(opened.id(), platform.createSpace(south, id, "向南协作", null, true).id());
+        assertNotEquals(opened.id(), platform.createSpace(south, id, "向南协作", null, true, 1, Map.of()).id());
         assertEquals(2, workbench(id).spaceCount());
     }
 
@@ -107,24 +108,29 @@ class PlatformServiceTest {
     @EnumSource(Mode.class)
     void opensIndependentSpacesWithCorrectFacilities(Mode mode) {
         String id = publish(template(mode));
-        assertStatus(HttpStatus.BAD_REQUEST, () -> platform.createSpace(north, id, "未确认协议", "north-main", false));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> platform.createSpace(north, id, "未确认协议", "north-main", false, 1, Map.of()));
         if (mode != Mode.SHARED) {
-            assertStatus(HttpStatus.BAD_REQUEST, () -> platform.createSpace(north, id, "错误设施", "south-main", true));
+            assertStatus(HttpStatus.BAD_REQUEST, () -> platform.createSpace(north, id, "错误设施", "south-main", true, 1, Map.of()));
         }
         assertEquals(0, workbench(id).spaceCount());
 
-        Space first = platform.createSpace(north, id, "北辰空间", "north-main", true);
-        Space other = platform.createSpace(south, id, "向南空间", "south-main", true);
+        Space first = platform.createSpace(north, id, "北辰空间", "north-main", true, 1,
+                mode == Mode.SEMI_PRIVATE ? Map.of("provider", Permission.READER) : Map.of());
+        Space other = platform.createSpace(south, id, "向南空间", "south-main", true, 1, Map.of());
         assertNotEquals(first.id(), other.id());
         assertEquals(mode == Mode.SHARED ? "vendor-main" : "north-main", first.facility().id());
         assertEquals(mode == Mode.SHARED ? "vendor-main" : "south-main", other.facility().id());
-        assertEquals(first.id(), platform.createSpace(north, id, "重复申请", "north-main", true).id());
+        assertEquals(first.id(), platform.createSpace(north, id, "重复申请", "north-main", true, 1, Map.of()).id());
         assertEquals(2, workbench(id).spaceCount());
         assertEquals(2, workbench(id).events().stream().filter(event -> event.action().equals("SPACE_CREATED")).count());
         assertStatus(HttpStatus.FORBIDDEN, () -> platform.space(south, first.id()));
         if (mode == Mode.SEMI_PRIVATE) {
+            assertStatus(HttpStatus.FORBIDDEN, () -> platform.providerPermission(north, first.id(),
+                    provider.id(), Permission.EDITOR));
             assertFalse(platform.space(provider, first.id()).canWrite());
         } else {
+            assertStatus(HttpStatus.FORBIDDEN, () -> platform.providerPermission(north, first.id(),
+                    provider.id(), Permission.READER));
             assertStatus(HttpStatus.FORBIDDEN, () -> platform.space(provider, first.id()));
         }
     }
@@ -132,7 +138,7 @@ class PlatformServiceTest {
     @Test
     void memberChangesRespectOrgOwnershipAndTemplatePermissions() {
         String id = publish(template("限制写入", Mode.SEMI_PRIVATE, false, true, resources()));
-        String space = platform.createSpace(north, id, "北辰空间", "north-main", true).id();
+        String space = platform.createSpace(north, id, "北辰空间", "north-main", true, 1, Map.of("provider", Permission.EDITOR)).id();
         assertStatus(HttpStatus.FORBIDDEN, () -> platform.member(north, space, south.id(), true));
         assertStatus(HttpStatus.FORBIDDEN, () -> platform.member(provider, space, staff.id(), true));
         platform.member(north, space, staff.id(), true);
@@ -145,19 +151,19 @@ class PlatformServiceTest {
     @Test
     void editsOnlyAuthorizedResourcesAndChecksOperations() {
         String id = publish(template(Mode.PRIVATE));
-        String space = platform.createSpace(north, id, "北辰空间", "north-main", true).id();
+        String space = platform.createSpace(north, id, "北辰空间", "north-main", true, 1, Map.of()).id();
         SpaceView view = platform.space(north, space);
         String shared = view.resources().get(0).id();
         String document = view.resources().get(1).id();
         String board = view.resources().get(2).id();
         String tool = view.resources().get(3).id();
-        String otherSpace = platform.createSpace(south, id, "向南空间", "south-main", true).id();
+        String otherSpace = platform.createSpace(south, id, "向南空间", "south-main", true, 1, Map.of()).id();
         assertStatus(HttpStatus.FORBIDDEN, () -> platform.resource(north, space, shared, "EDIT", "误写", null));
         assertStatus(HttpStatus.FORBIDDEN, () -> platform.resource(south, space, document, "EDIT", "误写", null));
         assertStatus(HttpStatus.NOT_FOUND, () -> platform.resource(south, otherSpace, document, "EDIT", "误写", null));
         assertStatus(HttpStatus.BAD_REQUEST, () -> platform.resource(north, space, board, "EDIT", "误写", null));
         assertStatus(HttpStatus.BAD_REQUEST, () -> platform.resource(north, space, board, "ADD", "文".repeat(1501), null));
-        assertEquals("新正文", platform.resource(north, space, document, "EDIT", "新正文", null).content());
+        assertEquals("新正文", platform.resource(north, space, document, "EDIT", "新正文", null, 1, null).content());
         assertEquals(1500, platform.resource(north, space, board, "ADD", "文".repeat(1500), null)
                 .entries().get(0).text().length());
         Entry task = platform.resource(north, space, tool, "ADD", "提交证据", null).entries().get(0);

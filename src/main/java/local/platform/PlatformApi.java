@@ -12,6 +12,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 
 import static local.platform.PlatformData.*;
@@ -35,9 +36,12 @@ class PlatformApi {
     record SessionData(Account current, List<Account> accounts) {}
     record Login(String accountId) {}
     record StatusChange(String action, String note) {}
-    record SpaceRequest(String name, String facilityId, boolean accepted) {}
+    record SpaceRequest(String name, String facilityId, boolean accepted, Integer version,
+                        Map<String, Permission> permissions) {}
+    record Application(String name, String purpose) {}
+    record PermissionRequest(Permission permission) {}
     record MemberRequest(Boolean editor) {}
-    record ResourceChange(String operation, String value, String entryId) {}
+    record ResourceChange(String operation, String value, String entryId, Integer version, TaskDetails task) {}
 
     @GetMapping("/session")
     R<SessionData> session(HttpServletRequest request) {
@@ -82,6 +86,34 @@ class PlatformApi {
         return R.ok(platform.facilities(actor(request)));
     }
 
+    @GetMapping("/facility-records")
+    R<List<FacilityView>> facilityRecords(HttpServletRequest request) {
+        return R.ok(platform.facilityRecords(actor(request)));
+    }
+
+    @PostMapping("/facility-records")
+    @ResponseStatus(HttpStatus.CREATED)
+    R<FacilityRecord> apply(@RequestBody Application body, HttpServletRequest request) {
+        return R.ok(platform.applyFacility(actor(request), body.name(), body.purpose()));
+    }
+
+    @PostMapping("/facility-records/{id}/status")
+    R<FacilityRecord> reviewFacility(@PathVariable String id, @RequestBody StatusChange body, HttpServletRequest request) {
+        return R.ok(platform.reviewFacility(actor(request), id, body.action(), body.note()));
+    }
+
+    @GetMapping("/openings")
+    R<List<Opening>> openings(HttpServletRequest request) {
+        return R.ok(platform.openings(actor(request)));
+    }
+
+    @PutMapping("/spaces/{id}/providers/{accountId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void providerPermission(@PathVariable String id, @PathVariable String accountId,
+                            @RequestBody PermissionRequest body, HttpServletRequest request) {
+        platform.providerPermission(actor(request), id, accountId, body.permission());
+    }
+
     @GetMapping("/catalog")
     R<List<Service>> catalog(@RequestParam(required = false) String search,
                           @RequestParam(required = false) Mode mode) {
@@ -121,7 +153,8 @@ class PlatformApi {
 
     @PostMapping("/catalog/{id}/spaces")
     R<Space> createSpace(@PathVariable String id, @RequestBody SpaceRequest body, HttpServletRequest request) {
-        return R.ok(platform.createSpace(actor(request), id, body.name(), body.facilityId(), body.accepted()));
+        return R.ok(platform.createSpace(actor(request), id, body.name(), body.facilityId(), body.accepted(),
+                body.version(), body.permissions()));
     }
 
     @GetMapping("/spaces/{id}")
@@ -149,7 +182,8 @@ class PlatformApi {
     @PatchMapping("/spaces/{id}/resources/{resourceId}")
     R<Resource> resource(@PathVariable String id, @PathVariable String resourceId,
                       @RequestBody ResourceChange change, HttpServletRequest request) {
-        return R.ok(platform.resource(actor(request), id, resourceId, change.operation(), change.value(), change.entryId()));
+        return R.ok(platform.resource(actor(request), id, resourceId, change.operation(), change.value(), change.entryId(),
+                change.version(), change.task()));
     }
 
     @ModelAttribute

@@ -1,6 +1,7 @@
 package local.platform;
 
 import java.util.List;
+import java.util.Map;
 
 final class PlatformData {
     private PlatformData() {}
@@ -14,6 +15,15 @@ final class PlatformData {
 
     record Account(String id, String name, Role role, String org, String orgName, String bandId) {}
     record Facility(String id, String org, String name, String runtime, String storage) {}
+    enum FacilityState { PENDING, ACTIVE, DISABLED, REJECTED }
+    enum Permission { NONE, READER, EDITOR }
+    enum Priority { LOW, NORMAL, HIGH }
+    record FacilityRecord(Facility facility, String orgName, String applicant, String purpose,
+                          FacilityState state, String note, String createdAt) {}
+    record FacilityView(FacilityRecord record, List<String> spaces) {}
+    record Opening(String serviceId, String status, String spaceId) {}
+    record Grants(Map<String, Permission> permissions) {}
+    record TaskDetails(String assignee, String dueDate, Priority priority) {}
     record Band(String id, String org) {}
     record Attachment(Purpose purpose, String id, String name, byte[] bytes) {}
     record Template(
@@ -52,8 +62,10 @@ final class PlatformData {
         }
     }
     record Resource(String id, String spaceId, Kind type, String name, String content, boolean shared,
-                    List<Entry> entries) {}
-    record Entry(String id, String text, String author, String at, boolean done) {}
+                    List<Entry> entries, int version) {
+        Resource { if (version == 0) version = 1; } // Pre-versioned documents start at version 1.
+    }
+    record Entry(String id, String text, String author, String at, boolean done, TaskDetails task) {}
     record Member(String spaceId, String accountId, boolean editor) {}
     record Event(String id, String serviceId, String actor, String action, String note, String at,
                  String spaceId, String target, String before, String after) {}
@@ -65,5 +77,5 @@ final class PlatformData {
     record ServiceView(Service service, List<Event> events, long spaceCount, List<Instance> instances, long visits) {}
     record MemberView(Account account, String role) {}
     record SpaceView(Space space, List<Resource> resources, List<MemberView> members, List<Account> inviteOptions,
-                     boolean canWrite, boolean canManage, List<Visit> visits, List<Event> changes) {}
+                     boolean canWrite, boolean canManage, List<Visit> visits, List<Event> changes, Map<String, Permission> providerPermissions) {}
 }

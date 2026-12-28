@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import static local.platform.PlatformData.*;
 import static local.platform.PlatformStore.Table.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,13 +27,13 @@ class LifecycleTest {
     }
 
     @Test void closedSpaceCannotBeReusedOrReadThroughOldPaths() {
-        Space space = service.createSpace(a, "repair", "甲", null, true);
-        Space second = service.createSpace(b, "repair", "乙", null, true);
+        Space space = service.createSpace(a, "repair", "甲", null, true, 1, Map.of());
+        Space second = service.createSpace(b, "repair", "乙", null, true, 1, Map.of());
         String id = space.id();
         service.member(a, id, staff.id(), true);
         assertThrows(ResponseStatusException.class, () -> service.changeState(staff, id, State.PAUSED));
         service.changeState(a, id, State.PAUSED);
-        assertThrows(ResponseStatusException.class, () -> service.createSpace(a, "repair", "甲", null, true));
+        assertThrows(ResponseStatusException.class, () -> service.createSpace(a, "repair", "甲", null, true, 1, Map.of()));
         assertThrows(ResponseStatusException.class, () -> service.space(staff, id));
         service.changeState(a, id, State.ACTIVE);
         assertTrue(service.space(staff, id).canWrite());
@@ -40,14 +41,14 @@ class LifecycleTest {
         assertThrows(ResponseStatusException.class, () -> service.changeState(a, id, State.ACTIVE));
         assertThrows(ResponseStatusException.class, () -> service.space(a, id));
         assertEquals(second, service.space(b, second.id()).space());
-        assertNotEquals(id, service.createSpace(a, "repair", "甲", null, true).id());
+        assertNotEquals(id, service.createSpace(a, "repair", "甲", null, true, 1, Map.of()).id());
         assertTrue(service.spaces(staff).isEmpty());
         assertEquals(State.DELETED, store.read(db -> db.find(SPACE, id, Space.class).orElseThrow()).state());
         assertFalse(store.read(db -> db.byOwner(RESOURCE, id, Resource.class)).isEmpty());
     }
 
     @Test void auditTracksActualChangesAndSuccessfulEntriesOnly() {
-        String id = service.createSpace(a, "archive", "档案", "north-main", true).id();
+        String id = service.createSpace(a, "archive", "档案", "north-main", true, 1, Map.of()).id();
         service.member(a, id, staff.id(), true);
         service.member(a, id, staff.id(), false);
         service.space(staff, id, true);
@@ -73,7 +74,7 @@ class LifecycleTest {
 
     @Test void legacyDocumentsRetainOwnershipAndPermissions() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
-        Space space = service.createSpace(a, "delivery", "旧库", "north-main", true);
+        Space space = service.createSpace(a, "delivery", "旧库", "north-main", true, 1, Map.of());
         var json = mapper.valueToTree(space);
         ((com.fasterxml.jackson.databind.node.ObjectNode) json).remove(List.of("version", "band", "state"));
         ((com.fasterxml.jackson.databind.node.ObjectNode) json.get("template")).remove(List.of("files", "collaborators"));

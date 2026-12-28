@@ -42,7 +42,8 @@ const pageLabel = computed(() => nav.value.find(item => item[0] === topPage.valu
 const displayedServices = computed(() => {
   const query = search.value.trim().toLowerCase();
   return services.value.filter(service => (!modeFilter.value || service.template.mode === modeFilter.value)
-    && `${service.template.name} ${service.template.description} ${service.provider}`.toLowerCase().includes(query));
+    && [service.template.name, service.template.description, service.provider]
+      .some(value => value.toLowerCase().includes(query)));
 });
 const displayedWorkbench = computed(() => workbench.value.filter(row => !statusFilter.value || row.service.status === statusFilter.value));
 const counts = computed(() => ({

@@ -1,14 +1,31 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import TaskFields from './TaskFields.vue';
 import Attachments from './Attachments.vue';
 import SharePanel from './SharePanel.vue';
-import { api, eventTypes, dateText, memberRoles, modes, resourceTypes } from './platform';
+import { api, eventTypes, dateText, memberRoles, modes, permissionLabels, resourceTypes } from './platform';
 
-const props = defineProps({ view: Object });
+const props = defineProps({ view: Object, accounts: Array });
 const emit = defineEmits(['refresh', 'notice']);
 const tab = ref('resources');
 const selected = ref('');
-const content = ref('');
+const drafts = reactive({});
+const draft = computed(() => drafts[selected.value]);
+const priorityLabels = { HIGH: '高', NORMAL: '普通', LOW: '低' };
+const emptyTask = () => ({ assignee: '', dueDate: '', priority: 'NORMAL' });
+const task = ref(emptyTask());
+const editingTask = ref(null);
+const candidates = computed(() => props.accounts.filter(a => a.role === 'PROVIDER'
+  && a.org === props.view.space.providerOrg && props.view.space.template.collaborators.includes(a.id)));
+function assigneeName(id) {
+  if (!id) return '未分配';
+  return props.view.members.find(m => m.account.id === id)?.account.name || '成员已移除';
+}
+function editTask(entry) {
+  const fields = { ...emptyTask(), ...entry.task };
+  if (!props.view.members.some(m => m.account.id === fields.assignee)) fields.assignee = '';
+  editingTask.value = { id: entry.id, fields };
+}
 const newEntry = ref('');
 const invited = ref('');
 const inviteAs = ref('READER');
@@ -23,7 +40,15 @@ watch(() => props.view.space.id, () => {
 }, { immediate: true });
 
 watch(selectedResource, resource => {
-  content.value = resource?.content ?? '';
+  if (resource?.type === 'DOCUMENT') {
+    const previous = drafts[resource.id];
+    // A background refresh must never advance the version belonging to a local draft.
+    if (!previous || (!previous.conflict && previous.content === previous.base && resource.version >= previous.version)) {
+      drafts[resource.id] = { content: resource.content, base: resource.content, version: resource.version };
+    }
+  }
+  task.value = emptyTask();
+  editingTask.value = null;
   newEntry.value = '';
 }, { immediate: true });
 
@@ -41,9 +66,52 @@ async function run(callback, message) {
   }
 }
 
+async function saveDocument() {
+  if (busy.value) return;
+  const local = draft.value;
+  const id = selected.value;
+  const path = `/spaces/${props.view.space.id}`;
+  busy.value = true;
+  try {
+    const saved = await api(`${path}/resources/${id}`, 'PATCH', {
+      operation: 'EDIT', value: local.content, version: local.version,
+    });
+    drafts[id] = { content: saved.content, base: saved.content, version: saved.version };
+    emit('refresh');
+    emit('notice', '文档已保存');
+  } catch (error) {
+    emit('notice', error.message, 'error');
+    if (error.status === 409) {
+      try {
+        const latest = await api(path);
+        local.conflict = latest.resources.find(r => r.id === id);
+      } catch (readError) {
+        emit('notice', readError.message, 'error');
+      }
+    }
+  } finally {
+    busy.value = false;
+  }
+}
+
+function acceptBase() {
+  const local = draft.value;
+  local.version = local.conflict.version;
+  local.base = local.conflict.content;
+  local.conflict = null;
+}
+
 function change(operation, value, entryId) {
-  return run(() => api(`/spaces/${props.view.space.id}/resources/${selected.value}`, 'PATCH', { operation, value, entryId }),
-    { EDIT: '文档已保存', ADD: selectedResource.value?.type === 'BOARD' ? '消息已发布' : '事项已添加' }[operation]);
+  const fields = operation === 'ASSIGN' ? editingTask.value.fields
+    : operation === 'ADD' && selectedResource.value.type === 'TOOL' ? task.value : undefined;
+  return run(() => api(`/spaces/${props.view.space.id}/resources/${selected.value}`, 'PATCH',
+    { operation, value, entryId, task: fields }),
+    { ASSIGN: '事项已更新', ADD: selectedResource.value?.type === 'BOARD' ? '消息已发布' : '事项已添加' }[operation]);
+}
+
+function changeProvider(id, permission) {
+  return run(() => api(`/spaces/${props.view.space.id}/providers/${id}`, 'PUT', { permission }),
+    permission === 'NONE' ? '服务商权限已撤销' : '服务商权限已更新');
 }
 
 function changeMember(accountId, role) {
@@ -84,9 +152,16 @@ function changeMember(accountId, role) {
         <span class="pill neutral">{{ editable ? '可编辑' : '只读' }}</span>
       </div>
       <template v-if="selectedResource.type === 'DOCUMENT'">
-        <form v-if="editable" @submit.prevent="change('EDIT', content)">
-          <label>文档正文<textarea v-model="content" rows="10" maxlength="10000" /></label>
-          <button type="submit" class="button primary" :disabled="busy">保存文档</button>
+        <form v-if="editable && draft" @submit.prevent="saveDocument">
+          <label>文档正文 · V{{ draft.version }}<textarea v-model="draft.content" :disabled="busy" rows="10" maxlength="10000" /></label>
+          <section v-if="draft.conflict" class="conflict" role="alert">
+            <strong>文档已有新版本，你的草稿仍在上方。</strong>
+            <details open><summary>查看最新正文 · V{{ draft.conflict.version }}</summary>
+              <p class="preserve">{{ draft.conflict.content || '暂无正文。' }}</p></details>
+            <p>请对照最新正文编辑草稿，确认后再保存。</p>
+            <button type="button" class="button" @click="acceptBase">已核对，保留我的草稿</button>
+          </section>
+          <button type="submit" class="button primary" :disabled="busy || !!draft.conflict">保存文档</button>
         </form>
         <p v-else class="preserve">{{ selectedResource.content || '暂无正文。' }}</p>
       </template>
@@ -98,15 +173,29 @@ function changeMember(accountId, role) {
         <article v-for="entry in selectedResource.entries" :key="entry.id" class="entry">
           <input v-if="selectedResource.type === 'TOOL'" type="checkbox" :checked="entry.done" :disabled="!editable || busy"
             :aria-label="entry.text" @click.prevent="change('TOGGLE', '', entry.id)" />
-          <div>
+          <div class="entry-body">
             <strong :class="{ done: entry.done }">{{ entry.text }}</strong>
             <small>{{ entry.author }} · {{ dateText(entry.at) }}</small>
+            <template v-if="selectedResource.type === 'TOOL'">
+              <div class="task-meta">
+                <span class="pill" :class="entry.task?.priority === 'HIGH' ? 'rejected' : 'neutral'">{{ priorityLabels[entry.task?.priority] || '普通' }}优先级</span>
+                <span>{{ assigneeName(entry.task?.assignee) }}</span>
+                <span>{{ entry.task?.dueDate ? `${entry.task.dueDate} 截止` : '无截止日期' }}</span>
+                <button v-if="editable" type="button" class="text-button" :disabled="busy" @click="editTask(entry)">调整事项</button>
+              </div>
+              <form v-if="editable && editingTask?.id === entry.id" @submit.prevent="change('ASSIGN', '', entry.id)">
+                <TaskFields :task="editingTask.fields" :members="view.members" />
+                <button class="button primary" :disabled="busy">保存调整</button>
+                <button type="button" class="button" @click="editingTask = null">取消</button>
+              </form>
+            </template>
           </div>
         </article>
         <form v-if="editable" class="entry-form" @submit.prevent="change('ADD', newEntry)">
           <label>{{ selectedResource.type === 'BOARD' ? '新消息' : '新事项' }}
             <textarea v-model.trim="newEntry" rows="2" maxlength="1500" required />
           </label>
+          <TaskFields v-if="selectedResource.type === 'TOOL'" :task="task" :members="view.members" />
           <button class="button primary" type="submit" :disabled="busy">
             {{ selectedResource.type === 'BOARD' ? '发布消息' : '添加事项' }}
           </button>
@@ -125,7 +214,7 @@ function changeMember(accountId, role) {
         </select>
         <button class="text-button danger" :disabled="busy" @click="changeMember(person.account.id, null)">移除</button>
       </div>
-      <span v-else class="pill neutral">{{ memberRoles[person.role] }}</span>
+      <span v-else class="pill neutral">{{ memberRoles[person.role] }}{{ person.role === 'PROVIDER' ? ` · ${permissionLabels[view.providerPermissions[person.account.id]]}` : '' }}</span>
     </div>
     <form v-if="view.canManage && view.inviteOptions.length" class="form-grid invite" @submit.prevent="changeMember(invited, inviteAs)">
       <label>本机构成员
@@ -137,6 +226,18 @@ function changeMember(accountId, role) {
       <label>角色<select v-model="inviteAs"><option value="READER">只读成员</option><option value="EDITOR">编辑成员</option></select></label>
       <button class="button primary" type="submit" :disabled="busy">添加成员</button>
     </form>
+    <section v-if="view.canManage && view.space.mode === 'SEMI_PRIVATE'" class="grant-options">
+      <h2>服务商协作权限</h2><p class="muted">调整后立即生效。选择「不授权」会撤销该人员的空间权限。</p>
+      <p v-if="!candidates.length">模板未指定服务商候选人。</p>
+      <div v-for="a in candidates" :key="a.id" class="entry between">
+        <div><strong>{{ a.name }}</strong><small>{{ a.orgName }}</small></div>
+        <div class="row"><select :aria-label="`${a.name}的协作权限`" :disabled="busy" :value="view.providerPermissions[a.id] || 'NONE'"
+          @change="changeProvider(a.id, $event.target.value)">
+          <option value="NONE">不授权</option><option value="READER">只读</option>
+          <option v-if="view.space.template.providerMayWrite" value="EDITOR">可编辑</option>
+        </select></div>
+      </div>
+    </section>
   </section>
   <section v-else-if="tab === 'share'" class="panel panel-pad stack">
     <SharePanel type="spaces" :id="view.space.id" :title="view.space.name" />

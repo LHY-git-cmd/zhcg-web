@@ -4,6 +4,8 @@ import Popconfirm from 'ant-design-vue/es/popconfirm';
 import SharePanel from './SharePanel.vue';
 import Attachments from './Attachments.vue';
 import ServiceForm from './ServiceForm.vue';
+import FacilityPanel from './FacilityPanel.vue';
+import OpenSpace from './OpenSpace.vue';
 import SpacePanel from './SpacePanel.vue';
 import { api, dateText, eventTypes, modes, resourceTypes, roles, statuses } from './platform';
 
@@ -22,20 +24,21 @@ const reviewNote = ref('');
 const search = ref('');
 const modeFilter = ref('');
 const statusFilter = ref('');
-const facilityChoice = ref('');
-const spaceName = ref('');
-const accepted = ref(false);
+const facilityRecords = ref([]);
+const openings = ref({});
+const openingLabels = { ACTIVE: '可进入', PAUSED: '已停用', RESTRICTED: '需授权' };
+const configKey = ref(0);
 const pending = ref(false);
 const notice = ref(null);
 const accountMenu = ref(false);
 
 const people = computed(() => accounts.value.filter(item => item.role === 'PROVIDER' && item.org === account.value?.org));
 const nav = computed(() => {
-  if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', '审'], ['catalog', '服务商城', '商']];
+  if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', '审'], ['catalog', '服务商城', '商'], ['facilities', '设施管理', '设']];
   if (account.value?.role === 'PROVIDER') {
-    return [['workbench', '服务管理', '管'], ['catalog', '服务商城', '商'], ['spaces', '协作空间', '空'], ['facilities', '本地设施', '设']];
+    return [['workbench', '服务管理', '管'], ['catalog', '服务商城', '商'], ['spaces', '协作空间', '空'], ['facilities', '设施管理', '设']];
   }
-  return [['catalog', '服务商城', '商'], ['spaces', '我的空间', '空'], ['facilities', '本地设施', '设']];
+  return [['catalog', '服务商城', '商'], ['spaces', '我的空间', '空'], ['facilities', '设施管理', '设']];
 });
 const topPage = computed(() => ({ detail: 'catalog', edit: 'workbench', review: 'workbench', space: 'spaces' })[page.value] || page.value);
 const pageLabel = computed(() => nav.value.find(item => item[0] === topPage.value)?.[1] || '工作台');
@@ -71,11 +74,19 @@ async function perform(callback) {
   }
 }
 
+async function loadOpenings() {
+  const rows = account.value.role === 'CUSTOMER' ? await api('/openings') : [];
+  openings.value = Object.fromEntries(rows.map(row => [row.serviceId, row]));
+}
+
 async function load(destination) {
-  if (destination === 'catalog') services.value = await api('/catalog');
+  if (destination === 'catalog') {
+    services.value = await api('/catalog');
+    await loadOpenings();
+  }
   if (destination === 'workbench') workbench.value = await api('/workbench');
   if (destination === 'spaces') spaces.value = await api('/spaces');
-  if (destination === 'facilities') facilities.value = await api('/facilities');
+  if (destination === 'facilities') facilityRecords.value = await api('/facility-records');
   page.value = destination;
 }
 
@@ -111,21 +122,36 @@ function showService(service) {
 }
 
 async function loadService(service) {
-  activeService.value = await api(`/catalog/${service.id}`);
+  const detail = await api(`/catalog/${service.id}`);
+  await loadOpenings();
   facilities.value = await api('/facilities');
-  facilityChoice.value = facilities.value[0]?.id || '';
-  spaceName.value = `${service.template.name}空间`;
-  accepted.value = false;
+  activeService.value = detail;
+  configKey.value++;
   page.value = 'detail';
 }
 
-function openSpace(service) {
+function openSpace(body) {
   return perform(async () => {
-    const space = await api(`/catalog/${service.id}/spaces`, 'POST', {
-      name: spaceName.value, facilityId: facilityChoice.value, accepted: accepted.value,
-    });
+    const space = await api(`/catalog/${activeService.value.id}/spaces`, 'POST', body);
     await loadSpace(space.id);
     message('空间已就绪。');
+  });
+}
+
+function applyFacility(body, reset) {
+  return perform(async () => {
+    await api('/facility-records', 'POST', body);
+    reset();
+    await load('facilities');
+    message('申请已提交，请等待平台管理员审核。');
+  });
+}
+
+function reviewFacility(id, body) {
+  return perform(async () => {
+    await api(`/facility-records/${id}/status`, 'POST', body);
+    await load('facilities');
+    message('设施状态已更新。');
   });
 }
 
@@ -222,7 +248,11 @@ async function followLink(link) {
   activeSpace.value = null;
   if (page.value === 'space') await load('spaces');
   if (link[1] === 'spaces') await loadSpace(link[2]);
-  else await loadService({ id: link[2] });
+  else {
+    // Retire the old form before following a shared link so a pending reload cannot discard a selection.
+    if (page.value === 'detail') await load('catalog');
+    await loadService({ id: link[2] });
+  }
 }
 
 function chooseAccount(id) {
@@ -307,6 +337,7 @@ function chooseAccount(id) {
               <div><p class="card-category">{{ service.template.category }}</p><h3>{{ service.template.name }}</h3></div>
               <p class="card-description">{{ service.template.description }}</p>
               <div class="card-footer row between"><span>{{ service.provider }}</span>
+                <span v-if="openings[service.id]" class="pill neutral">{{ openingLabels[openings[service.id].status] }}</span>
                 <button class="text-button" :disabled="pending" @click="showService(service)">查看服务 <span aria-hidden="true">→</span></button>
               </div>
             </article>
@@ -332,21 +363,9 @@ function chooseAccount(id) {
               <div><h2>服务协议</h2><p class="preserve">{{ activeService.template.protocol }}</p></div>
               <SharePanel type="catalog" :id="activeService.id" :title="activeService.template.name" />
             </section>
-            <section class="panel panel-pad order-card">
-              <h2>开通服务空间</h2><p class="muted">{{ modes[activeService.template.mode].detail }}</p>
-              <form v-if="account.role === 'CUSTOMER'" @submit.prevent="openSpace(activeService)">
-                <label>空间名称<input v-model.trim="spaceName" maxlength="70" required /></label>
-                <label v-if="activeService.template.mode !== 'SHARED'">客户设施区
-                  <select v-model="facilityChoice" required>
-                    <option disabled value="">请选择本机构设施</option>
-                    <option v-for="item in facilities" :key="item.id" :value="item.id">{{ item.name }}</option>
-                  </select>
-                </label>
-                <label class="check"><input v-model="accepted" type="checkbox" required />我已阅读并同意本地服务协议</label>
-                <button class="button primary full" type="submit" :disabled="pending">开通或进入空间</button>
-              </form>
-              <p v-else class="muted">切换到客户账号即可开通。</p>
-            </section>
+            <OpenSpace :key="configKey" :account="account" :accounts="accounts" :service="activeService"
+              :opening="openings[activeService.id]" :facilities="facilities" :pending="pending"
+              @open="openSpace" @enter="id => perform(() => loadSpace(id))" @navigate="navigate" @reload="showService(activeService)" />
           </div>
         </template>
 
@@ -417,10 +436,10 @@ function chooseAccount(id) {
               </div>
               <Attachments :files="activeReview.service.template.files" :path="`workbench/${activeReview.service.id}`" />
               <div><h2>权限 · 模板 V{{ activeReview.service.version }}</h2>
-                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">协作者 · {{ accounts.filter(a => activeReview.service.template.collaborators.includes(a.id)).map(a => a.name).join('、') || '未授权' }}</p>
+                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">服务商候选人 · {{ accounts.filter(a => activeReview.service.template.collaborators.includes(a.id)).map(a => a.name).join('、') || '未指定' }}</p>
                 <p>{{ modes[activeReview.service.template.mode].detail }}</p>
                 <p>编辑成员{{ activeReview.service.template.editorMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
-                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">服务商协作者{{ activeReview.service.template.providerMayWrite ? '可修改资源' : '仅可查看资源' }}。</p>
+                <p v-if="activeReview.service.template.mode === 'SEMI_PRIVATE'">客户可授予的最高权限为{{ activeReview.service.template.providerMayWrite ? '编辑' : '只读' }}。</p>
               </div>
               <div v-if="account.role === 'PROVIDER'">
                 <h2>客户与实例 · {{ activeReview.spaceCount }} 个 · 访问 {{ activeReview.visits }} 次</h2>
@@ -478,15 +497,11 @@ function chooseAccount(id) {
 
         <template v-else-if="page === 'space' && activeSpace">
           <button class="text-button back" @click="navigate('spaces')">← 返回{{ pageLabel }}</button>
-          <SpacePanel :view="activeSpace" @refresh="refreshSpace" @notice="message" />
+          <SpacePanel :key="activeSpace.space.id" :view="activeSpace" :accounts="accounts" @refresh="refreshSpace" @notice="message" />
         </template>
 
-        <template v-else-if="page === 'facilities'">
-          <div class="page-heading"><div><h1>本地设施</h1><p>{{ account.orgName }}可用的设施区、运行节点与逻辑存储。</p></div></div>
-          <section v-for="facility in facilities" :key="facility.id" class="panel panel-pad facility-card">
-            <h2>{{ facility.name }}</h2><dl class="facts"><dt>运行节点</dt><dd>{{ facility.runtime }}</dd><dt>存储</dt><dd>{{ facility.storage }}</dd></dl>
-          </section>
-        </template>
+        <FacilityPanel v-else-if="page === 'facilities'" :records="facilityRecords" :account="account" :pending="pending"
+          @apply="applyFacility" @review="reviewFacility" />
       </main>
     </div>
   </div>

@@ -213,3 +213,21 @@ input[type=checkbox], input[type=radio] { accent-color: var(--teal); }
 .instance summary { cursor: pointer; color: var(--teal); font-weight: 600; }
 .facts dd, .form-section .row, .panel-pad .text-button { overflow-wrap: anywhere; }
 .account-menu { max-height: 75vh; overflow: auto; }
+
+/* Opening, facility review and per-space collaboration */
+.order-card, .facility-card, .entry-body { min-width: 0; overflow-wrap: anywhere; }
+.opening-fields { padding: 0; margin: 0; border: 0; min-width: 0; }
+.order-steps { display: flex; gap: 8px; margin: 16px 0; font-size: 13px; }
+.order-steps strong { flex: 1; padding-bottom: 8px; color: var(--muted); border-bottom: 3px solid var(--line); }
+.order-steps .current { color: var(--teal); border-color: var(--teal); }
+.config-note { color: var(--teal-dark); background: var(--soft); border-radius: 8px; padding: 12px; margin: 8px 0; }
+.grant-options { margin: 16px 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.grant-options p, .facility-card p { margin-bottom: 12px; }
+.order-card .facts, .facility-card .facts { margin: 12px 0 18px; }
+.entry-body { flex: 1; }
+.task-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 7px; }
+.task-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
+.task-fields input { min-width: 0; }
+.conflict { padding: 14px; border-radius: 8px; color: #713905; background: #fff5e6; margin-bottom: 14px; }
+.conflict details, .conflict p { margin: 10px 0; overflow-wrap: anywhere; }
+.conflict summary { cursor: pointer; }

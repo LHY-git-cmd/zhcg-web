@@ -80,15 +80,16 @@ async function selectFile(event, purpose) {
           <option v-for="item in facilities" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
       </label>
+      <p v-if="form.mode === 'SHARED' && !facilities.length" class="muted">当前没有可用的共享设施，请联系平台管理员恢复。</p>
       <label class="check"><input v-model="form.editorMayWrite" type="checkbox" />允许编辑成员修改本空间资源</label>
       <div v-if="form.mode === 'SEMI_PRIVATE'">
-        <strong>服务商协作者</strong> · 未勾选的人员不能进入客户空间
+        <strong>服务商协作候选人</strong> · 客户决定是否授权，可随时撤销
         <label v-for="person in people" :key="person.id" class="check">
           <input v-model="form.collaborators" type="checkbox" :value="person.id" />{{ person.name }}
         </label>
       </div>
       <label v-if="form.mode === 'SEMI_PRIVATE'" class="check">
-        <input v-model="form.providerMayWrite" type="checkbox" />允许服务商协作者修改本空间资源
+        <input v-model="form.providerMayWrite" type="checkbox" />允许客户授予服务商编辑权限
       </label>
     </section>
     <section class="panel form-section">

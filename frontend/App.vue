@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Popconfirm from 'ant-design-vue/es/popconfirm';
+import ConfigProvider from 'ant-design-vue/es/config-provider';
+import UiIcon from './UiIcon.vue';
 import SharePanel from './SharePanel.vue';
 import Attachments from './Attachments.vue';
 import ServiceForm from './ServiceForm.vue';
@@ -34,12 +36,13 @@ const accountMenu = ref(false);
 
 const people = computed(() => accounts.value.filter(item => item.role === 'PROVIDER' && item.org === account.value?.org));
 const nav = computed(() => {
-  if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', '审'], ['catalog', '服务商城', '商'], ['facilities', '设施管理', '设']];
+  if (account.value?.role === 'ADMIN') return [['workbench', '审核中心', 'review'], ['catalog', '服务商城', 'shop'], ['facilities', '设施管理', 'server']];
   if (account.value?.role === 'PROVIDER') {
-    return [['workbench', '服务管理', '管'], ['catalog', '服务商城', '商'], ['spaces', '协作空间', '空'], ['facilities', '设施管理', '设']];
+    return [['workbench', '服务管理', 'manage'], ['catalog', '服务商城', 'shop'], ['spaces', '协作空间', 'layers'], ['facilities', '设施管理', 'server']];
   }
-  return [['catalog', '服务商城', '商'], ['spaces', '我的空间', '空'], ['facilities', '设施管理', '设']];
+  return [['catalog', '服务商城', 'shop'], ['spaces', '我的空间', 'layers'], ['facilities', '设施管理', 'server']];
 });
+const categoryIcons = new Map([['日常运维', 'repair'], ['项目协作', 'tasks'], ['文档管理', 'folder']]);
 const topPage = computed(() => ({ detail: 'catalog', edit: 'workbench', review: 'workbench', space: 'spaces' })[page.value] || page.value);
 const pageLabel = computed(() => nav.value.find(item => item[0] === topPage.value)?.[1] || '工作台');
 const displayedServices = computed(() => {
@@ -264,16 +267,17 @@ function chooseAccount(id) {
 </script>
 
 <template>
+  <ConfigProvider :theme="{ token: { colorPrimary: '#c44806' } }">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <img class="brand-mark" src="./brand.svg" alt="" />
         <div><strong>小服务平台</strong><small>构建与空间管理</small></div>
       </div>
       <nav aria-label="主导航">
         <button v-for="[id, label, icon] in nav" :key="id" :class="{ current: topPage === id }" :disabled="pending"
           :aria-current="topPage === id ? 'page' : undefined" @click="navigate(id)">
-          <span class="nav-icon" aria-hidden="true">{{ icon }}</span>{{ label }}
+          <UiIcon :name="icon" />{{ label }}
         </button>
       </nav>
       <div class="local-info"><i></i><div><strong>本地运行</strong><small>独立账号与本地数据</small></div></div>
@@ -284,16 +288,16 @@ function chooseAccount(id) {
         <div v-if="account" class="account-area">
           <button class="account-trigger" :disabled="pending" :aria-expanded="accountMenu"
             aria-label="切换本地账号" @click="accountMenu = !accountMenu">
-            <span class="avatar" aria-hidden="true">{{ account.name[0] }}</span>
+            <span class="avatar"><UiIcon name="person" /></span>
             <span class="account-text"><strong>{{ account.name }}</strong><small>{{ roles[account.role] }} · {{ account.orgName }}</small></span>
-            <span class="chevron" aria-hidden="true">⌄</span>
+            <UiIcon class="chevron" name="down" />
           </button>
           <div v-if="accountMenu" class="account-menu">
             <div>切换本地账号</div>
             <button v-for="person in accounts" :key="person.id" :disabled="pending" :class="{ selected: account.id === person.id }"
               @click="selectAccount(person.id)">
               <span><strong>{{ person.name }}</strong><small>{{ roles[person.role] }} · {{ person.orgName }}</small></span>
-              <span v-if="account.id === person.id" aria-hidden="true">✓</span>
+              <UiIcon v-if="account.id === person.id" name="check" />
             </button>
           </div>
         </div>
@@ -305,24 +309,19 @@ function chooseAccount(id) {
           <button v-for="person in accounts" :key="person.id" class="button" :disabled="pending" @click="chooseAccount(person.id)">{{ person.name }} · {{ person.orgName }}</button>
         </section>
         <div v-if="notice" class="notice" :class="notice.type" role="status">
-          <span>{{ notice.text }}</span><button class="text-button" aria-label="关闭提示" @click="notice = null">×</button>
+          <span>{{ notice.text }}</span><button class="text-button" aria-label="关闭提示" @click="notice = null"><UiIcon name="close" /></button>
         </div>
         <div v-if="!account && page !== 'choose'" class="empty">{{ pending ? '正在连接本地平台…' : '本地平台暂不可用。' }}</div>
 
         <template v-else-if="page === 'catalog'">
           <section class="hero">
             <div class="hero-copy"><h1>服务商城</h1><p>选择已上架的服务，为你的机构建立独立工作空间。</p>
-              <button v-if="account.role === 'CUSTOMER'" class="button hero-button" @click="navigate('spaces')">打开我的空间 <span aria-hidden="true">→</span></button>
-            </div>
-            <div class="hero-art" aria-hidden="true">
-              <div class="orbit orbit-wide"></div><div class="orbit orbit-small"></div>
-              <div class="tile tile-a"><b></b><b></b><b></b></div><div class="tile tile-b"><b></b><b></b></div>
-              <div class="tile tile-c"><b></b><b></b><b></b></div>
+              <button v-if="account.role === 'CUSTOMER'" class="button primary hero-button" @click="navigate('spaces')">打开我的空间 <UiIcon name="arrow" /></button>
             </div>
           </section>
           <div class="catalog-heading row between">
-            <div><h2>可用服务</h2><p class="muted">共 {{ displayedServices.length }} 项</p></div>
-            <label class="search"><span aria-hidden="true">⌕</span><input v-model="search" aria-label="搜索服务" placeholder="搜索名称、简介或服务商" /></label>
+            <div class="row"><h2>可用服务</h2><p class="muted">共 {{ displayedServices.length }} 项</p></div>
+            <label class="search"><UiIcon name="search" /><input v-model="search" aria-label="搜索服务" placeholder="搜索名称、简介或服务商" /></label>
           </div>
           <div class="segmented filters" aria-label="按空间模式筛选">
             <button :class="{ active: !modeFilter }" @click="modeFilter = ''">全部模式</button>
@@ -330,15 +329,15 @@ function chooseAccount(id) {
           </div>
           <div v-if="displayedServices.length" class="card-grid">
             <article v-for="service in displayedServices" :key="service.id" class="service-card panel">
-              <div class="row between">
-                <span class="service-mark" :class="service.template.mode.toLowerCase()" aria-hidden="true">{{ service.template.category[0] }}</span>
+              <div class="card-title">
+                <span class="service-mark" :class="service.template.mode.toLowerCase()"><UiIcon :name="categoryIcons.get(service.template.category) || 'apps'" /></span>
+                <div><h3>{{ service.template.name }}</h3><p class="card-category">{{ service.template.category }}</p></div>
                 <span class="pill" :class="service.template.mode.toLowerCase()">{{ modes[service.template.mode].label }}</span>
               </div>
-              <div><p class="card-category">{{ service.template.category }}</p><h3>{{ service.template.name }}</h3></div>
               <p class="card-description">{{ service.template.description }}</p>
               <div class="card-footer row between"><span>{{ service.provider }}</span>
                 <span v-if="openings[service.id]" class="pill neutral">{{ openingLabels[openings[service.id].status] }}</span>
-                <button class="text-button" :disabled="pending" @click="showService(service)">查看服务 <span aria-hidden="true">→</span></button>
+                <button class="text-button card-action" :disabled="pending" @click="showService(service)">查看服务 <UiIcon name="arrow" /></button>
               </div>
             </article>
           </div>
@@ -347,8 +346,10 @@ function chooseAccount(id) {
 
         <template v-else-if="page === 'detail' && activeService">
           <button class="text-button back" @click="navigate('catalog')">← 返回服务商城</button>
-          <div class="page-heading"><div><h1>{{ activeService.template.name }}</h1>
-            <p>{{ activeService.provider }} · {{ activeService.template.category }}</p></div>
+          <div class="page-heading service-heading panel">
+            <span class="service-mark" :class="activeService.template.mode.toLowerCase()"><UiIcon :name="categoryIcons.get(activeService.template.category) || 'apps'" /></span>
+            <div><h1>{{ activeService.template.name }}</h1>
+              <p>{{ activeService.provider }} · {{ activeService.template.category }}</p></div>
             <span class="pill" :class="activeService.template.mode.toLowerCase()">{{ modes[activeService.template.mode].label }}</span>
           </div>
           <div class="detail-grid">
@@ -474,9 +475,9 @@ function chooseAccount(id) {
           <div class="page-heading"><div><h1>{{ pageLabel }}</h1><p>{{ account.role === 'PROVIDER' ? '查看允许服务商协作的半私有空间。' : '访问你已开通或获准加入的服务空间。' }}</p></div></div>
           <div v-if="spaces.length" class="card-grid">
             <article v-for="space in spaces" :key="space.id" class="panel service-card">
-              <div class="row between"><span class="service-mark" :class="space.mode.toLowerCase()" aria-hidden="true">空</span>
+              <div class="card-title"><span class="service-mark" :class="space.mode.toLowerCase()"><UiIcon name="layers" /></span>
+                <div><h3>{{ space.name }}</h3><p class="card-category">{{ space.serviceName }}</p></div>
                 <span class="pill" :class="space.mode.toLowerCase()">{{ modes[space.mode].label }}</span></div>
-              <div><p class="card-category">{{ space.serviceName }}</p><h3>{{ space.name }}</h3></div>
               <p class="card-description">{{ space.orgName }} · {{ dateText(space.createdAt) }}</p>
               <div class="card-footer row between">
                 <template v-if="space.canManage">
@@ -485,7 +486,7 @@ function chooseAccount(id) {
                     <button class="text-button danger" :disabled="pending">删除实例</button>
                   </Popconfirm>
                 </template>
-                <button v-if="space.state === 'ACTIVE'" class="text-button" :disabled="pending" @click="perform(() => loadSpace(space.id))">进入空间 →</button>
+                <button v-if="space.state === 'ACTIVE'" class="text-button card-action" :disabled="pending" @click="perform(() => loadSpace(space.id))">进入空间 <UiIcon name="arrow" /></button>
                 <span v-else class="pill paused">已停用</span>
               </div>
             </article>
@@ -505,4 +506,5 @@ function chooseAccount(id) {
       </main>
     </div>
   </div>
+  </ConfigProvider>
 </template>

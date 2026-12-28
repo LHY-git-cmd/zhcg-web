@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" fill="none">
+  <defs>
+    <linearGradient id="orange" x2=".22" y2="1">
+      <stop stop-color="#ffae32"/><stop offset=".58" stop-color="#ff711c"/><stop offset="1" stop-color="#f34c0c"/>
+    </linearGradient>
+    <linearGradient id="cream" x2=".4" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#fff1c5"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff09b"/><stop offset="1" stop-color="#ffac25"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".5" y2="1">
+      <stop stop-color="#834636"/><stop offset="1" stop-color="#d37a42"/>
+    </linearGradient>
+    <filter id="lift" x="-50%" y="-50%" width="200%" height="220%">
+      <feDropShadow dx="1" dy="8" stdDeviation="6" flood-color="#ce5400" flood-opacity=".23"/>
+    </filter>
+    <path id="spark" d="M0-11Q1-1 10 0 1 1 0 11-1 1-10 0-1-1 0-11" fill="white"/>
+    <path id="cloud" d="M0 19q0-11 12-10C16-5 39-6 42 11q13-1 13 8Z" fill="white" opacity=".66"/>
+  </defs>
+  <use href="#cloud" x="129" y="44"/><use href="#cloud" transform="translate(450 60) scale(1.35)"/>
+  <use href="#spark" x="87" y="126"/><use href="#spark" x="216" y="36"/><use href="#spark" x="412" y="149"/>
+  <use href="#spark" transform="translate(506 124) scale(.62)"/>
+  <path d="M72 169C120 211 243 212 381 179S547 94 485 94" stroke="white" stroke-width="1.8" stroke-dasharray="5 6"/>
+  <ellipse cx="296" cy="198" rx="196" ry="29" fill="white" opacity=".38"/>
+  <g filter="url(#lift)">
+    <path d="M157 183h278v12a139 21 0 0 1-278 0Z" fill="url(#gold)"/>
+    <ellipse cx="296" cy="183" rx="139" ry="21" fill="url(#cream)" stroke="#fff" stroke-width="2"/>
+    <rect x="197" y="76" width="199" height="106" rx="12" fill="#ffb441"/>
+    <rect x="195" y="76" width="190" height="106" rx="12" fill="url(#cream)"/>
+    <rect x="186" y="177" width="219" height="10" rx="5" fill="#ff9b20"/>
+    <rect x="186" y="177" width="209" height="6" rx="3" fill="#ffcc5e"/>
+    <rect x="211" y="111" width="88" height="54" rx="5" fill="url(#glass)" stroke="#ffcd78" stroke-width="4"/>
+    <path d="m217 145 29-29h15l-39 39h-5zm20 10 38-39h7l-38 39Z" fill="#fff" opacity=".24"/>
+    <rect x="205" y="158" width="100" height="10" rx="4" fill="url(#gold)"/>
+    <path d="M320 177v-58q0-8 8-8h34q8 0 8 8v58" fill="url(#orange)" stroke="#ffbd5f" stroke-width="4"/>
+    <rect x="327" y="119" width="36" height="29" rx="3" fill="url(#glass)"/>
+    <circle cx="330" cy="157" r="3.5" fill="white"/>
+    <path d="M181 75h224v11c0 19-26 23-32 8-6 15-26 15-32 0-6 15-26 15-32 0-6 15-26 15-32 0-6 15-26 15-32 0-6 15-26 15-32 0-6 15-32 11-32-8Z" fill="#c9580e" opacity=".2"/>
+    <path d="M181 77 208 39q3-5 10-5h150q7 0 10 5l27 38Z" fill="url(#orange)"/>
+    <path d="m213 77 22-43h23l-13 43zm64 0 5-43h22l5 43zm64 0-13-43h23l22 43z" fill="url(#cream)"/>
+    <path d="M181 77h224" stroke="white" stroke-opacity=".6" stroke-width="3"/>
+    <path d="M181 77h32v6a16 16 0 0 1-32 0zm64 0h32v6a16 16 0 0 1-32 0zm64 0h32v6a16 16 0 0 1-32 0zm64 0h32v6a16 16 0 0 1-32 0z" fill="url(#orange)"/>
+    <path d="M213 77h32v6a16 16 0 0 1-32 0zm64 0h32v6a16 16 0 0 1-32 0zm64 0h32v6a16 16 0 0 1-32 0Z" fill="url(#cream)"/>
+  </g>
+  <g filter="url(#lift)">
+    <g transform="translate(101 87) rotate(-13)">
+      <rect y="4" width="63" height="63" rx="16" fill="#ffba49"/>
+      <rect width="63" height="63" rx="16" fill="url(#cream)" stroke="white" stroke-width="2"/>
+      <path d="M17 44V32m14 12V20m14 24V26" stroke="url(#orange)" stroke-width="8" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(416 32) rotate(14)">
+      <rect y="4" width="49" height="49" rx="14" fill="#fdbd51"/>
+      <rect width="49" height="49" rx="14" fill="url(#cream)" stroke="white" stroke-width="2"/>
+      <path d="m13 25 8 8 15-18" stroke="#ff791e" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+    </g>
+    <g transform="translate(391 129)">
+      <path d="M5 13h54l5 51q0 6-6 6H6q-6 0-6-6Z" fill="url(#orange)"/>
+      <path d="M14 13h48l6 51q0 6-6 6H16q-5 0-5-6Z" fill="url(#gold)" stroke="#ffe18b" stroke-width="1.5"/>
+      <path d="M26 22V11a12 12 0 0 1 24 0v11" stroke="white" stroke-width="5" stroke-linecap="round"/>
+      <path d="M28 40q11 17 22 0" stroke="#e96710" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

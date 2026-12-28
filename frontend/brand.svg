@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 42" fill="white">
+  <linearGradient id="orange" x2=".65" y2="1">
+    <stop stop-color="#ffbd25"/><stop offset="1" stop-color="#fa5c13"/>
+  </linearGradient>
+  <rect width="42" height="42" rx="12" fill="url(#orange)"/>
+  <rect x="9" y="10" width="10" height="10" rx="2.5"/>
+  <rect x="22" y="9" width="10" height="10" rx="2.5" transform="rotate(30 27 14)" opacity=".78"/>
+  <rect x="9" y="23" width="10" height="10" rx="2.5"/>
+  <rect x="22" y="23" width="10" height="10" rx="2.5"/>
+</svg>

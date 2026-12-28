@@ -105,13 +105,15 @@ def exercise(origin, log, number):
         status(v, sid, 'SUBMIT')
         status(admin, sid, 'APPROVE')
         assert listed(b, name)[0]['id'] == sid
-        open_space(a, sid, accepted=False, expected=400)
+        open_space(a, sid, accepted=False, expected=400, version=2)
         if mode != 'SHARED':
-            open_space(a, sid, facility='south-main', expected=400)
+            open_space(a, sid, facility='south-main', expected=400, version=2)
             assert row(sid)['spaceCount'] == 0
-        first = open_space(a, sid)
-        second = open_space(b, sid, 'south-main')
-        assert open_space(a, sid)['id'] == first['id'] != second['id']
+        open_space(a, sid, expected=409, version=1)
+        grants = {'provider': 'EDITOR'} if mode == 'SEMI_PRIVATE' else {}
+        first = open_space(a, sid, version=2, permissions=grants)
+        second = open_space(b, sid, 'south-main', version=2)
+        assert open_space(a, sid, version=2, permissions=grants)['id'] == first['id'] != second['id']
         assert first['band']['id'] != second['band']['id']
         for space, org in ((first, 'north'), (second, 'south')):
             assert space['band']['org'] == space['org'] == org
@@ -119,6 +121,13 @@ def exercise(origin, log, number):
         path, south = '/spaces/'+first['id'], '/spaces/'+second['id']
         if mode == 'SEMI_PRIVATE':
             assert v.call(path)['canWrite']
+            v.call(south, expected=403)
+            a.call(path+'/providers/provider', 'PUT', {'permission':'READER'}, 204)
+            assert not v.call(path)['canWrite']
+            a.call(path+'/providers/provider', 'PUT', {'permission':'NONE'}, 204)
+            v.call(path, expected=403)
+            v.call(path+'/files/INSTRUCTIONS', expected=403)
+            resource(v, first['id'], first['id'], 'ADD', '拒绝', expected=403)
             deny('未指定的同服务商协作者', lambda: peer.call(path, expected=403))
             deny('其他服务商访问半私有', lambda: other.call(path, expected=403))
         else:
@@ -136,6 +145,8 @@ def exercise(origin, log, number):
             deny('跨机构下载空间附件', lambda: b.call(path+'/files/PROTOCOL', expected=403))
         _, doc, board, tool = [r['id'] for r in view['resources']]
         resource(a, first['id'], doc, 'EDIT', '甲的文档')
+        resource(a, first['id'], doc, 'EDIT', '冲突草稿', expected=409)
+        resource(a, first['id'], doc, 'EDIT', '缺失版本', expected=400, version=None)
         resource(a, first['id'], board, 'ADD', '甲的消息')
         task = resource(a, first['id'], tool, 'ADD', '完成验收')
         assert resource(a, first['id'], tool, 'TOGGLE', entry=task['entries'][0]['id'])['entries'][0]['done']
@@ -182,7 +193,7 @@ def exercise(origin, log, number):
     a.call(path, expected=404)
     a.call(path+'/files/PROTOCOL', expected=404)
     assert b.call(south) == unchanged and row(sid)['spaceCount'] == 1
-    new = open_space(a, sid)
+    new = open_space(a, sid, version=3)
     assert new['version'] == 3 and new['id'] != first['id']
     assert a.call('/spaces/'+new['id'])['resources'][1]['content'] == '新版文档'
     assert len(cases) == 18, cases
@@ -201,9 +212,9 @@ def benchmark(origin, log):
     return result
 
 
-def run(out, port):
+def run(out, port, jar):
     out.mkdir(parents=True, exist_ok=False)
-    digest = hashlib.sha256(JAR.read_bytes()).hexdigest()
+    digest = hashlib.sha256(jar.read_bytes()).hexdigest()
     origin = f'http://127.0.0.1:{port}'
     results = []
     for n in range(1, 4):
@@ -213,9 +224,9 @@ def run(out, port):
         raw = data.with_suffix('.log')
         log = []
         start = stamp()
-        assert hashlib.sha256(JAR.read_bytes()).hexdigest() == digest
+        assert hashlib.sha256(jar.read_bytes()).hexdigest() == digest
         with raw.open('wb') as output:
-            proc = subprocess.Popen(['java','-jar',str(JAR),f'--server.port={port}',f'--platform.data-path={data}'],
+            proc = subprocess.Popen(['java','-jar',str(jar),f'--server.port={port}',f'--platform.data-path={data}'],
                                     stdout=output, stderr=subprocess.STDOUT)
             try:
                 for _ in range(120):
@@ -252,5 +263,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--out',type=Path,required=True, help='New directory for evidence')
     parser.add_argument('--port',type=int,default=8766)
+    parser.add_argument('--jar', type=Path, default=JAR, help='Built application JAR to verify')
     args = parser.parse_args()
-    run(args.out, args.port)
+    run(args.out, args.port, args.jar)

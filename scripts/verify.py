@@ -56,9 +56,9 @@ def status(client, service, action, note="", expected=200):
     return client.call(f"/workbench/{service}/status", "POST", {"action": action, "note": note}, expected)
 
 
-def resource(client, space, item, operation, value="", entry=None, expected=200):
+def resource(client, space, item, operation, value="", entry=None, expected=200, version=1, task=None):
     return client.call(f"/spaces/{space}/resources/{item}", "PATCH", {
-        "operation": operation, "value": value, "entryId": entry,
+        "operation": operation, "value": value, "entryId": entry, "version": version, "task": task,
     }, expected)
 
 
@@ -66,9 +66,10 @@ def listed(client, name):
     return client.call("/catalog?" + urlencode({"search": name}))
 
 
-def open_space(client, service, facility="north-main", accepted=True, expected=200):
+def open_space(client, service, facility="north-main", accepted=True, expected=200, version=1, permissions=None):
     return client.call(f"/catalog/{service}/spaces", "POST", {
         "name": "验收独立空间", "facilityId": facility, "accepted": accepted,
+        "version": version, "permissions": permissions or {},
     }, expected)
 
 
@@ -110,12 +111,14 @@ def verify(origin):
         assert not north.call("/catalog?" + urlencode({
             "search": name, "mode": "PRIVATE" if mode == "SHARED" else "SHARED",
         }))
-        open_space(north, service, accepted=False, expected=400)
+        version = filtered[0]["version"]
+        grants = {"provider": "EDITOR"} if mode == "SEMI_PRIVATE" else {}
+        open_space(north, service, accepted=False, expected=400, version=version)
         if mode != "SHARED":
-            open_space(north, service, facility="south-main", expected=400)
-        space = open_space(north, service)
-        other_space = open_space(south, service, facility="south-main")
-        assert open_space(north, service)["id"] == space["id"]
+            open_space(north, service, facility="south-main", expected=400, version=version)
+        space = open_space(north, service, version=version, permissions=grants)
+        other_space = open_space(south, service, facility="south-main", version=version)
+        assert open_space(north, service, version=version, permissions=grants)["id"] == space["id"]
         assert other_space["id"] != space["id"]
         assert space["facility"]["id"] == ("vendor-main" if mode == "SHARED" else "north-main")
         north.call(f"/spaces/{other_space['id']}", expected=403)
